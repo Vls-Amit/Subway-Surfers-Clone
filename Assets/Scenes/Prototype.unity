@@ -5015,7 +5015,7 @@ MonoBehaviour:
   - {fileID: 2100000, guid: a8ee4fc6a0957dd4a8a4d45bd25d9995, type: 2}
   waitTimeForCurveAgain: 3
   timeToCurve: 2
-  autoCurve: 1
+  autoCurve: 0
 --- !u!1001 &489408470
 PrefabInstance:
   m_ObjectHideFlags: 0

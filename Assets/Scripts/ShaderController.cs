@@ -11,7 +11,7 @@ public class ShaderController : MonoBehaviour
     [SerializeField] private float waitTimeForCurveAgain = 3.0f;
     [Tooltip("Tiempo de curvatura del shader")]
     [SerializeField] private float timeToCurve = 2.0f;
-    [SerializeField] private bool autoCurve = true;
+    [SerializeField] private bool autoCurve = false;
 
     private float currentTime;
 

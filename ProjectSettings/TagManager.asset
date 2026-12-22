@@ -8,6 +8,7 @@ TagManager:
   - Ramp
   - Obstacle
   - Train
+  - Coin
   layers:
   - Default
   - TransparentFX

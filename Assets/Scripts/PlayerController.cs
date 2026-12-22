@@ -88,6 +88,8 @@ public class PlayerController : MonoBehaviour
         rollCharacterCenter = new Vector3(0, 0.2f, 0);
         rollCharacterHeight = 0.4f;
         _gameManager = GameObject.Find("GameManager").GetComponent<GameManager>();
+        if (GetComponent<PoseInputReceiver>() == null)
+            gameObject.AddComponent<PoseInputReceiver>();
     }
     
     void Update()
@@ -137,13 +139,13 @@ public class PlayerController : MonoBehaviour
         selfAnimator.enabled = activate;
     }
 
-    // Obtenemos la direccion del comando
+    // Obtenemos la direccion del comando (teclado + pose)
     private void GetSwipe()
     {
-        swipeLeft = Input.GetKeyDown(KeyCode.LeftArrow);
-        swipeRight = Input.GetKeyDown(KeyCode.RightArrow);
-        swipeUp = Input.GetKeyDown(KeyCode.UpArrow);
-        swipeDown = Input.GetKeyDown(KeyCode.DownArrow);
+        swipeLeft = Input.GetKeyDown(KeyCode.LeftArrow) || PoseInput.ConsumeLeft();
+        swipeRight = Input.GetKeyDown(KeyCode.RightArrow) || PoseInput.ConsumeRight();
+        swipeUp = Input.GetKeyDown(KeyCode.UpArrow) || PoseInput.ConsumeUp();
+        swipeDown = Input.GetKeyDown(KeyCode.DownArrow) || PoseInput.ConsumeDown();
     }
 
     // Establecemos la posicion del player para el movimiento
