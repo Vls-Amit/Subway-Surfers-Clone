@@ -8,15 +8,17 @@ public class PlayerController : MonoBehaviour
 {
     [Header("Player Settings")]
     [SerializeField] private float forwardSpeed = 10f;
-    [SerializeField] private float maxForwardSpeed = 17f;
-    [SerializeField] private float speedRampPerSecond = 0.18f;
+    [SerializeField] private float maxForwardSpeed = 24f;
+    [SerializeField] private float speedRampPerSecond = 0.28f;
     [SerializeField] private float dodgeSpeed = 8f;
     [SerializeField] private float jumpPower = 10f;
     [SerializeField] private Side position;
     [SerializeField] private Side previuosPosition;
 
     private float baseForwardSpeed;
+    private float baseDodgeSpeed;
     public float CurrentForwardSpeed => forwardSpeed;
+    public float SpeedMultiplier => baseForwardSpeed > 0.01f ? forwardSpeed / baseForwardSpeed : 1f;
 
     private Transform selfTransform;
     private Transform visualTransform;
@@ -119,6 +121,7 @@ public class PlayerController : MonoBehaviour
         }
         _gameManager = GameObject.Find("GameManager").GetComponent<GameManager>();
         baseForwardSpeed = forwardSpeed;
+        baseDodgeSpeed = dodgeSpeed;
         Transform avatars = transform.Find("avatars") ?? transform.Find("avatar_prefab");
         if (avatars != null)
         {
@@ -136,7 +139,9 @@ public class PlayerController : MonoBehaviour
         if (!_gameManager.GameOver && _gameManager.Go)
         {
             forwardSpeed = Mathf.Min(maxForwardSpeed, forwardSpeed + speedRampPerSecond * Time.deltaTime);
-            selfAnimator.speed = Mathf.Clamp(forwardSpeed / Mathf.Max(1f, baseForwardSpeed), 1f, 1.45f);
+            float speedRatio = Mathf.Max(1f, forwardSpeed / Mathf.Max(1f, baseForwardSpeed));
+            dodgeSpeed = baseDodgeSpeed * Mathf.Lerp(1f, 1.45f, Mathf.InverseLerp(1f, 3f, speedRatio));
+            selfAnimator.speed = Mathf.Clamp(speedRatio, 1f, 1.65f);
             GetSwipe();
             SetPlayerPosition();
             MovePlayer();

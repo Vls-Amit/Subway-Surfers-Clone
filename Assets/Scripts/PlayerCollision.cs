@@ -71,11 +71,22 @@ public class PlayerCollision : MonoBehaviour
     // Establecer de animaciones cuando colisiona en la parte de atras del objeto
     private void SetAnimatorCollisionZBackward(Collider collider)
     {
+        // Only treat LowDown as a forgiving stumble for ground-level obstacles,
+        // NOT raised/overhead barriers (e.g. blocker_roll at y ~ 0.80) that require rolling.
+        bool isGroundObstacle = collider.bounds.min.y < 0.35f;
+
         if (_collisionY == CollisionY.LowDown && !playerController.IsRolling)
         {
-            collider.enabled = false;
-            CameraFollow.Shake(0.18f, 0.16f);
-            playerController.SetPlayerAnimator(playerController.IdStumbleLow, false);
+            if (isGroundObstacle)
+            {
+                collider.enabled = false;
+                CameraFollow.Shake(0.18f, 0.16f);
+                playerController.SetPlayerAnimator(playerController.IdStumbleLow, false);
+            }
+            else
+            {
+                SetDeathAnimator(playerController.IdDeathUpper);
+            }
         }
         else if (_collisionY == CollisionY.Down)
         {

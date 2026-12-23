@@ -6,16 +6,22 @@ public class Coin : MonoBehaviour
     [SerializeField] private float spinSpeed = 220f;
     [SerializeField] private float bobAmplitude = 0.14f;
     [SerializeField] private float bobSpeed = 3.2f;
+    [SerializeField] private float magnetPullRadius = 18f;
     [SerializeField] private int value = 1;
 
     private GameManager gameManager;
+    private Transform playerTransform;
     private bool collected;
+    private bool magnetized;
     private float baseY;
     private float phase;
 
     private void Start()
     {
         gameManager = GameObject.Find("GameManager").GetComponent<GameManager>();
+        GameObject playerObj = GameObject.Find("Player");
+        if (playerObj != null)
+            playerTransform = playerObj.transform;
         gameObject.tag = "Coin";
         baseY = transform.position.y;
         phase = transform.position.z * 0.45f;
@@ -26,6 +32,27 @@ public class Coin : MonoBehaviour
         if (collected) return;
 
         transform.Rotate(0f, spinSpeed * Time.deltaTime, 0f, Space.World);
+
+        // Smoothly pull coins toward the player when Magnet buff is active
+        if (playerTransform != null && gameManager != null && gameManager.IsMagnetActive)
+        {
+            Vector3 target = playerTransform.position + Vector3.up * 0.7f;
+            float dist = Vector3.Distance(transform.position, target);
+            if (magnetized || dist <= magnetPullRadius)
+            {
+                magnetized = true;
+                float pullSpeed = Mathf.Max(28f, (gameManager.PlayerSpeed * 2.4f));
+                transform.position = Vector3.MoveTowards(transform.position, target, pullSpeed * Time.deltaTime);
+                if (dist < 0.9f)
+                {
+                    collected = true;
+                    gameManager.AddCoin(value);
+                    StartCoroutine(CollectPop());
+                }
+                return;
+            }
+        }
+
         Vector3 pos = transform.position;
         pos.y = baseY + Mathf.Sin(Time.time * bobSpeed + phase) * bobAmplitude;
         transform.position = pos;

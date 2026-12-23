@@ -1,15 +1,37 @@
 /**
  * In-browser MediaPipe pose control for Unity WebGL.
  * Modes: Body movement (shoulders) | Face tilt (nose vs ears)
+ *
+ * Includes multi-frame calibration, EMA smoothing, visibility gating,
+ * wide deadzones with hysteresis, hold-frame debounce, and a Recalibrate button
+ * so standing still in the center never fires false jumps, rolls, or lane changes.
  */
 (function () {
-  const JUMP_OFFSET = 0.035;
-  const CROUCH_OFFSET = 0.14;
-  const FACE_TILT_X = 0.028;
-  const FACE_NOD_UP = 0.022;
-  const FACE_NOD_DOWN = 0.035;
-  const HORIZ_COOLDOWN_MS = 120;
-  const VERT_COOLDOWN_MS = 200;
+  // Calibration & filtering
+  const CALIBRATION_FRAMES = 22; // ~0.7–1.0s averaged while holding still
+  const SMOOTH_ALPHA = 0.32;     // EMA factor (lower = smoother, less jitter)
+  const MIN_VISIBILITY = 0.55;   // ignore occluded / low-confidence landmarks
+  const HOLD_FRAMES = 3;         // consecutive frames required to trigger an action
+
+  // Body mode thresholds (relative to calibrated center, normalized frame coords)
+  const BODY_SIDE_ENTER = 0.115;
+  const BODY_SIDE_EXIT = 0.065;
+  const BODY_JUMP_ENTER = 0.085;
+  const BODY_JUMP_EXIT = 0.045;
+  const BODY_CROUCH_ENTER = 0.145;
+  const BODY_CROUCH_EXIT = 0.085;
+
+  // Face mode thresholds (relative to calibrated neutral, normalized by ear distance)
+  const FACE_TILT_ENTER = 0.28;
+  const FACE_TILT_EXIT = 0.15;
+  const FACE_NOD_UP_ENTER = 0.24;
+  const FACE_NOD_UP_EXIT = 0.13;
+  const FACE_NOD_DOWN_ENTER = 0.30;
+  const FACE_NOD_DOWN_EXIT = 0.16;
+
+  // Separate cooldowns so turning and jumping/crouching never block each other
+  const HORIZ_COOLDOWN_MS = 180;
+  const VERT_COOLDOWN_MS = 320;
 
   const MODE_BODY = "body";
   const MODE_FACE = "face";
@@ -19,13 +41,34 @@
   let canvas = null;
   let ctx = null;
   let running = false;
-  let gameStarted = false;
   let controlMode = MODE_BODY;
-  let xPosIndex = 1;
-  let yPosIndex = 1;
-  let faceHorizState = "Center";
-  let midY = null; // body: shoulder mid Y; face: nose mid Y
-  let faceMidX = null;
+
+  // Calibration state
+  let calibrating = false;
+  let calibSamples = [];
+  let baseMidX = 0.5;
+  let baseMidY = 0.5;
+  let baseFaceScale = 0.14;
+
+  // Smoothed state
+  let smoothX = null;
+  let smoothY = null;
+  let smoothScale = null;
+
+  // Hysteresis + debounce state
+  let stableHoriz = "Center";
+  let pendingHoriz = "Center";
+  let pendingHorizFrames = 0;
+
+  let stableVert = "Standing";
+  let pendingVert = "Standing";
+  let pendingVertFrames = 0;
+
+  // Game lane & posture tracking
+  let xPosIndex = 1; // body mode: 0 left, 1 center, 2 right
+  let yPosIndex = 1; // 0 crouch, 1 stand, 2 jump
+  let faceHorizState = "Center"; // face mode: edge-triggered
+
   let lastVideoTime = -1;
   let statusEl = null;
   let modeLabelEl = null;
@@ -107,79 +150,127 @@
       controlMode === MODE_FACE ? "Face tilt" : "Body movement";
   }
 
+  function startCalibration() {
+    calibrating = true;
+    calibSamples = [];
+    smoothX = null;
+    smoothY = null;
+    smoothScale = null;
+    stableHoriz = "Center";
+    pendingHoriz = "Center";
+    pendingHorizFrames = 0;
+    stableVert = "Standing";
+    pendingVert = "Standing";
+    pendingVertFrames = 0;
+    xPosIndex = 1;
+    yPosIndex = 1;
+    faceHorizState = "Center";
+    if (running) {
+      setStatus("Hold still in center — calibrating…");
+    }
+  }
+
   function setMode(mode) {
     controlMode = mode === MODE_FACE ? MODE_FACE : MODE_BODY;
-    // Re-calibrate on next frame when switching modes
-    gameStarted = false;
-    midY = null;
-    faceMidX = null;
-    xPosIndex = 1;
-    yPosIndex = 1;
-    faceHorizState = "Center";
     updateModeLabel();
-    if (running) {
-      setStatus(
-        controlMode === MODE_FACE
-          ? "Face mode — tilt head L/R, nod up/down"
-          : "Body mode — lean L/R, jump, crouch"
-      );
-    }
+    startCalibration();
   }
 
-  // --- Body: shoulders vs frame center (notebook style) ---
-  function bodyHorizontal(landmarks) {
-    const leftX = landmarks[12].x;
-    const rightX = landmarks[11].x;
-    if (rightX <= 0.5 && leftX <= 0.5) return "Left";
-    if (rightX >= 0.5 && leftX >= 0.5) return "Right";
-    return "Center";
+  function isVisible(lm) {
+    return lm && (lm.visibility == null || lm.visibility >= MIN_VISIBILITY);
   }
 
-  function bodyVertical(landmarks) {
-    if (midY == null) return "Standing";
-    const actualMidY = (landmarks[11].y + landmarks[12].y) / 2;
-    if (actualMidY < midY - JUMP_OFFSET) return "Jumping";
-    if (actualMidY > midY + CROUCH_OFFSET) return "Crouching";
-    return "Standing";
-  }
-
-  // --- Face: nose vs ears (tilt / nod) ---
-  function faceHorizontal(landmarks) {
-    const nose = landmarks[0];
-    const leftEar = landmarks[7];
-    const rightEar = landmarks[8];
-    const earMidX = (leftEar.x + rightEar.x) / 2;
-    const base = faceMidX != null ? faceMidX : earMidX;
-    const offset = nose.x - base;
-    if (offset < -FACE_TILT_X) return "Left";
-    if (offset > FACE_TILT_X) return "Right";
-    return "Center";
-  }
-
-  function faceVertical(landmarks) {
-    if (midY == null) return "Standing";
-    const noseY = landmarks[0].y;
-    if (noseY < midY - FACE_NOD_UP) return "Jumping";
-    if (noseY > midY + FACE_NOD_DOWN) return "Crouching";
-    return "Standing";
-  }
-
-  function calibrate(landmarks) {
+  function extractMetrics(landmarks) {
     if (controlMode === MODE_FACE) {
-      midY = landmarks[0].y;
-      faceMidX = (landmarks[7].x + landmarks[8].x) / 2;
-    } else {
-      midY = (landmarks[11].y + landmarks[12].y) / 2;
-      faceMidX = null;
+      const nose = landmarks[0];
+      const leftEar = landmarks[7];
+      const rightEar = landmarks[8];
+      if (!isVisible(nose) || !isVisible(leftEar) || !isVisible(rightEar)) {
+        return null;
+      }
+      const earDist = Math.max(0.06, Math.hypot(leftEar.x - rightEar.x, leftEar.y - rightEar.y));
+      return { x: nose.x, y: nose.y, scale: earDist };
     }
-    xPosIndex = 1;
-    yPosIndex = 1;
-    faceHorizState = "Center";
+
+    const leftShoulder = landmarks[12];
+    const rightShoulder = landmarks[11];
+    if (!isVisible(leftShoulder) || !isVisible(rightShoulder)) {
+      return null;
+    }
+    return {
+      x: (leftShoulder.x + rightShoulder.x) / 2,
+      y: (leftShoulder.y + rightShoulder.y) / 2,
+      scale: 1,
+    };
+  }
+
+  function classifyHorizontal(x, scale) {
+    const dx = x - baseMidX;
+    const enter = controlMode === MODE_FACE ? FACE_TILT_ENTER * scale : BODY_SIDE_ENTER;
+    const exit = controlMode === MODE_FACE ? FACE_TILT_EXIT * scale : BODY_SIDE_EXIT;
+
+    if (stableHoriz === "Left") return dx < -exit ? "Left" : "Center";
+    if (stableHoriz === "Right") return dx > exit ? "Right" : "Center";
+    if (dx < -enter) return "Left";
+    if (dx > enter) return "Right";
+    return "Center";
+  }
+
+  function classifyVertical(y, scale) {
+    const dy = y - baseMidY;
+    const upEnter = controlMode === MODE_FACE ? FACE_NOD_UP_ENTER * scale : BODY_JUMP_ENTER;
+    const upExit = controlMode === MODE_FACE ? FACE_NOD_UP_EXIT * scale : BODY_JUMP_EXIT;
+    const downEnter = controlMode === MODE_FACE ? FACE_NOD_DOWN_ENTER * scale : BODY_CROUCH_ENTER;
+    const downExit = controlMode === MODE_FACE ? FACE_NOD_DOWN_EXIT * scale : BODY_CROUCH_EXIT;
+
+    if (stableVert === "Jumping") return dy < -upExit ? "Jumping" : "Standing";
+    if (stableVert === "Crouching") return dy > downExit ? "Crouching" : "Standing";
+    if (dy < -upEnter) return "Jumping";
+    if (dy > downEnter) return "Crouching";
+    return "Standing";
+  }
+
+  function debounceHoriz(candidate) {
+    if (candidate === stableHoriz) {
+      pendingHoriz = candidate;
+      pendingHorizFrames = 0;
+      return stableHoriz;
+    }
+    if (candidate === pendingHoriz) {
+      pendingHorizFrames++;
+      if (pendingHorizFrames >= HOLD_FRAMES) {
+        stableHoriz = candidate;
+        pendingHorizFrames = 0;
+      }
+    } else {
+      pendingHoriz = candidate;
+      pendingHorizFrames = 1;
+    }
+    return stableHoriz;
+  }
+
+  function debounceVert(candidate) {
+    if (candidate === stableVert) {
+      pendingVert = candidate;
+      pendingVertFrames = 0;
+      return stableVert;
+    }
+    if (candidate === pendingVert) {
+      pendingVertFrames++;
+      if (pendingVertFrames >= HOLD_FRAMES) {
+        stableVert = candidate;
+        pendingVertFrames = 0;
+      }
+    } else {
+      pendingVert = candidate;
+      pendingVertFrames = 1;
+    }
+    return stableVert;
   }
 
   function applyHorizontal(horizontal) {
     if (controlMode === MODE_FACE) {
-      // Edge-triggered tilt so returning to center re-arms without snapping back
+      // Edge-triggered head tilt: returning to center re-arms without snapping back
       if (horizontal === "Left" && faceHorizState !== "Left") {
         if (pressUnity("left")) faceHorizState = "Left";
       } else if (horizontal === "Right" && faceHorizState !== "Right") {
@@ -208,20 +299,47 @@
   }
 
   function handlePose(landmarks) {
-    if (!gameStarted) {
-      gameStarted = true;
-      calibrate(landmarks);
-      const unityCanvas = document.getElementById("unity-canvas");
-      if (unityCanvas) {
-        unityCanvas.setAttribute("tabindex", "1");
-        unityCanvas.focus();
-      }
+    const raw = extractMetrics(landmarks);
+    if (!raw) {
+      setStatus("Step clearly into camera view…");
+      return;
     }
 
-    const horizontal =
-      controlMode === MODE_FACE ? faceHorizontal(landmarks) : bodyHorizontal(landmarks);
-    const posture =
-      controlMode === MODE_FACE ? faceVertical(landmarks) : bodyVertical(landmarks);
+    if (calibrating) {
+      calibSamples.push(raw);
+      const pct = Math.min(100, Math.round((calibSamples.length / CALIBRATION_FRAMES) * 100));
+      setStatus(`Hold still in center — calibrating ${pct}%`);
+      if (calibSamples.length >= CALIBRATION_FRAMES) {
+        const sum = calibSamples.reduce(
+          (acc, s) => ({ x: acc.x + s.x, y: acc.y + s.y, scale: acc.scale + s.scale }),
+          { x: 0, y: 0, scale: 0 }
+        );
+        const n = calibSamples.length;
+        baseMidX = sum.x / n;
+        baseMidY = sum.y / n;
+        baseFaceScale = sum.scale / n;
+        smoothX = baseMidX;
+        smoothY = baseMidY;
+        smoothScale = baseFaceScale;
+        calibrating = false;
+
+        const unityCanvas = document.getElementById("unity-canvas");
+        if (unityCanvas) {
+          unityCanvas.setAttribute("tabindex", "1");
+          unityCanvas.focus();
+        }
+        setStatus("Ready! Center locked.");
+      }
+      return;
+    }
+
+    // EMA smoothing removes per-frame landmark jitter
+    smoothX = smoothX == null ? raw.x : smoothX + SMOOTH_ALPHA * (raw.x - smoothX);
+    smoothY = smoothY == null ? raw.y : smoothY + SMOOTH_ALPHA * (raw.y - smoothY);
+    smoothScale = smoothScale == null ? raw.scale : smoothScale + 0.15 * (raw.scale - smoothScale);
+
+    const horizontal = debounceHoriz(classifyHorizontal(smoothX, smoothScale));
+    const posture = debounceVert(classifyVertical(smoothY, smoothScale));
 
     applyHorizontal(horizontal);
     applyVertical(posture);
@@ -234,6 +352,7 @@
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     const drawPt = (lm, color, r) => {
+      if (!lm) return;
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc((1 - lm.x) * canvas.width, lm.y * canvas.height, r, 0, Math.PI * 2);
@@ -241,26 +360,39 @@
     };
 
     if (controlMode === MODE_FACE) {
-      drawPt(landmarks[0], "#ffeb3b", 4); // nose
+      drawPt(landmarks[0], "#ffeb3b", 4);
       drawPt(landmarks[7], "#00e5ff", 3);
       drawPt(landmarks[8], "#00e5ff", 3);
     } else {
       drawPt(landmarks[11], "#00e5ff", 4);
       drawPt(landmarks[12], "#00e5ff", 4);
-      for (const lm of landmarks) drawPt(lm, "rgba(0,229,255,0.35)", 1.5);
+      for (const lm of landmarks) drawPt(lm, "rgba(0,229,255,0.3)", 1.5);
     }
 
-    ctx.strokeStyle = "rgba(255,255,255,0.75)";
-    ctx.beginPath();
-    ctx.moveTo(canvas.width / 2, 0);
-    ctx.lineTo(canvas.width / 2, canvas.height);
-    ctx.stroke();
+    // Show calibrated center deadzone box so user can see exact trigger thresholds
+    if (!calibrating) {
+      const s = smoothScale || baseFaceScale;
+      const side = controlMode === MODE_FACE ? FACE_TILT_ENTER * s : BODY_SIDE_ENTER;
+      const up = controlMode === MODE_FACE ? FACE_NOD_UP_ENTER * s : BODY_JUMP_ENTER;
+      const down = controlMode === MODE_FACE ? FACE_NOD_DOWN_ENTER * s : BODY_CROUCH_ENTER;
 
-    if (midY != null) {
-      ctx.beginPath();
-      ctx.moveTo(0, midY * canvas.height);
-      ctx.lineTo(canvas.width, midY * canvas.height);
-      ctx.stroke();
+      const cx = (1 - baseMidX) * canvas.width;
+      const cy = baseMidY * canvas.height;
+      const leftX = cx - side * canvas.width;
+      const rightX = cx + side * canvas.width;
+      const upY = cy - up * canvas.height;
+      const downY = cy + down * canvas.height;
+
+      ctx.strokeStyle = "rgba(74, 222, 128, 0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(leftX, upY, rightX - leftX, downY - upY);
+
+      if (smoothX != null && smoothY != null) {
+        ctx.fillStyle = "#4ade80";
+        ctx.beginPath();
+        ctx.arc((1 - smoothX) * canvas.width, smoothY * canvas.height, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -280,6 +412,7 @@
           handlePose(landmarks);
           drawOverlay(landmarks);
         } else {
+          setStatus("No person detected — step into view");
           if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
         }
       } catch (err) {
@@ -305,6 +438,9 @@
       },
       runningMode: "VIDEO",
       numPoses: 1,
+      minPoseDetectionConfidence: 0.65,
+      minPosePresenceConfidence: 0.65,
+      minTrackingConfidence: 0.65,
     });
   }
 
@@ -337,16 +473,7 @@
     canvas.width = 240;
     canvas.height = 180;
     running = true;
-    gameStarted = false;
-    midY = null;
-    faceMidX = null;
-    xPosIndex = 1;
-    yPosIndex = 1;
-    setStatus(
-      controlMode === MODE_FACE
-        ? "Face mode — stand in view to start"
-        : "Body mode — stand in view to start"
-    );
+    startCalibration();
     requestAnimationFrame(predict);
 
     const btn = document.getElementById("pose-enable");
@@ -354,6 +481,11 @@
       btn.textContent = "Camera On";
       btn.disabled = true;
       btn.style.opacity = "0.7";
+    }
+    const recalBtn = document.getElementById("pose-recalibrate");
+    if (recalBtn) {
+      recalBtn.disabled = false;
+      recalBtn.style.opacity = "1";
     }
   }
 
@@ -373,7 +505,7 @@
           <div style="font-weight:700;font-size:14px;letter-spacing:0.2px;">Pose Control</div>
           <span style="font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(0,200,83,0.18);color:#69f0ae;font-weight:600;">MediaPipe</span>
         </div>
-        <div style="font-size:11px;color:#94a3b8;margin-bottom:10px;">Switch between body or head steering</div>
+        <div style="font-size:11px;color:#94a3b8;margin-bottom:10px;">Stay inside the green box for neutral</div>
 
         <div style="display:flex;gap:6px;margin-bottom:10px;">
           <button type="button" data-mode="body" class="pose-mode-btn" style="flex:1;padding:8px 6px;border:1px solid #00c853;
@@ -395,8 +527,12 @@
         <div id="pose-status" style="font-size:12px;color:#cbd5e1;margin:8px 0 10px;min-height:32px;line-height:1.35;">
           Choose a mode, then enable camera.
         </div>
-        <button id="pose-enable" style="width:100%;padding:10px;border:0;border-radius:10px;
-          background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 6px 16px rgba(37,99,235,0.35);">Enable Camera</button>
+        <div style="display:flex;gap:6px;">
+          <button id="pose-enable" style="flex:1;padding:10px;border:0;border-radius:10px;
+            background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;font-weight:700;font-size:12px;cursor:pointer;box-shadow:0 6px 16px rgba(37,99,235,0.35);">Enable Camera</button>
+          <button id="pose-recalibrate" disabled style="padding:10px 10px;border:1px solid rgba(255,255,255,0.18);border-radius:10px;
+            background:rgba(255,255,255,0.08);color:#e2e8f0;font-weight:600;font-size:12px;cursor:pointer;opacity:0.45;">Recalibrate</button>
+        </div>
       </div>`;
     document.body.appendChild(overlay);
     canvas = document.getElementById("pose-canvas");
@@ -428,6 +564,10 @@
         console.error(err);
         setStatus("Failed: " + (err && err.message ? err.message : err));
       });
+    };
+
+    document.getElementById("pose-recalibrate").onclick = () => {
+      if (running) startCalibration();
     };
   }
 

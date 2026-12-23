@@ -8,7 +8,7 @@ public class CameraFollow : MonoBehaviour
     [SerializeField] private float maxDistance = 5f;
     [SerializeField] private float horizontalSmooth = 7.5f;
     [SerializeField] private float tiltAmount = 2.4f;
-    [SerializeField] private float fovBoostMax = 8f;
+    [SerializeField] private float fovBoostMax = 10f;
 
     private static CameraFollow instance;
 
