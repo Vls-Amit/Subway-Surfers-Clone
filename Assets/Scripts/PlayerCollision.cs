@@ -44,7 +44,15 @@ public class PlayerCollision : MonoBehaviour
     {
         // Aseguramos que las colisiones de impacto no se ejecuten cuando subimos a una rampa (Objetos con tag: Ramp)
         if (!collider.CompareTag("Ramp"))
-        { 
+        {
+            // Ignore grazing the underside of an overhead obstacle while rolling
+            if (playerController.IsRolling && characterController.bounds.max.y <= collider.bounds.min.y + 0.15f)
+                return;
+
+            // Ignore barely clipping the top edge of a low obstacle while jumping over it
+            if (characterController.bounds.min.y >= collider.bounds.max.y - 0.25f)
+                return;
+
             if (_collisionZ == CollisionZ.Backward && _collisionX == CollisionX.Middle)
             {
                 SetAnimatorCollisionZBackward(collider);

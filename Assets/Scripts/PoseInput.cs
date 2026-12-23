@@ -5,17 +5,17 @@ using UnityEngine;
 /// </summary>
 public static class PoseInput
 {
-    private static bool left, right, up, down;
+    private static int leftCount, rightCount, upCount, downCount;
 
-    public static void Left() => left = true;
-    public static void Right() => right = true;
-    public static void Up() => up = true;
-    public static void Down() => down = true;
+    public static void Left() => leftCount++;
+    public static void Right() => rightCount++;
+    public static void Up() => upCount++;
+    public static void Down() => downCount++;
 
-    public static bool ConsumeLeft() { var v = left; left = false; return v; }
-    public static bool ConsumeRight() { var v = right; right = false; return v; }
-    public static bool ConsumeUp() { var v = up; up = false; return v; }
-    public static bool ConsumeDown() { var v = down; down = false; return v; }
+    public static bool ConsumeLeft() { if (leftCount <= 0) return false; leftCount--; return true; }
+    public static bool ConsumeRight() { if (rightCount <= 0) return false; rightCount--; return true; }
+    public static bool ConsumeUp() { if (upCount <= 0) return false; upCount--; return true; }
+    public static bool ConsumeDown() { if (downCount <= 0) return false; downCount--; return true; }
 }
 
 public class PoseInputReceiver : MonoBehaviour

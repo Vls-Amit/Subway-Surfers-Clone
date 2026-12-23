@@ -30,6 +30,13 @@ public class PlayerController : MonoBehaviour
     private float standCharacterHeight;
     private Vector3 rollCharacterCenter;
     private float rollCharacterHeight;
+    private CapsuleCollider bodyCapsuleCollider;
+    private Vector3 standCapsuleCenter;
+    private float standCapsuleHeight;
+    private float standCapsuleRadius;
+    private Vector3 rollCapsuleCenter;
+    private float rollCapsuleHeight;
+    private float rollCapsuleRadius;
 
     // Animaciones
     private Animator selfAnimator;
@@ -76,6 +83,9 @@ public class PlayerController : MonoBehaviour
         selfAnimator = GetComponent<Animator>();
         selfCharacterController = GetComponent<CharacterController>();
         playerCollision = GetComponent<PlayerCollision>();
+        PlayerCollider bodyCollider = GetComponentInChildren<PlayerCollider>();
+        if (bodyCollider != null)
+            bodyCapsuleCollider = bodyCollider.GetComponent<CapsuleCollider>();
     }
 
     void Start()
@@ -87,6 +97,15 @@ public class PlayerController : MonoBehaviour
         standCharacterHeight = selfCharacterController.height;
         rollCharacterCenter = new Vector3(0, 0.2f, 0);
         rollCharacterHeight = 0.4f;
+        if (bodyCapsuleCollider != null)
+        {
+            standCapsuleCenter = bodyCapsuleCollider.center;
+            standCapsuleHeight = bodyCapsuleCollider.height;
+            standCapsuleRadius = bodyCapsuleCollider.radius;
+            rollCapsuleCenter = new Vector3(standCapsuleCenter.x, 0.2f, standCapsuleCenter.z);
+            rollCapsuleHeight = 0.4f;
+            rollCapsuleRadius = 0.2f;
+        }
         _gameManager = GameObject.Find("GameManager").GetComponent<GameManager>();
         if (GetComponent<PoseInputReceiver>() == null)
             gameObject.AddComponent<PoseInputReceiver>();
@@ -151,34 +170,34 @@ public class PlayerController : MonoBehaviour
     // Establecemos la posicion del player para el movimiento
     private void SetPlayerPosition()
     {
-        if (swipeLeft && !_isRolling)
+        if (swipeLeft)
         {
-            previuosPosition = position;
-
             if (position == Side.Middle)
             {
+                previuosPosition = position;
                 UpdatePlayerXPosition(Side.Left);
-                SetPlayerAnimator(IdDodgeLeft, false);
+                if (!_isRolling) SetPlayerAnimator(IdDodgeLeft, false);
             }
             else if (position == Side.Right)
             {
+                previuosPosition = position;
                 UpdatePlayerXPosition(Side.Middle);
-                SetPlayerAnimator(IdDodgeLeft, false);
+                if (!_isRolling) SetPlayerAnimator(IdDodgeLeft, false);
             }
         }
-        else if (swipeRight && !_isRolling)
+        else if (swipeRight)
         {
-            previuosPosition = position;
-
             if (position == Side.Left)
             {
+                previuosPosition = position;
                 UpdatePlayerXPosition(Side.Middle);
-                SetPlayerAnimator(IdDodgeRight, false);
+                if (!_isRolling) SetPlayerAnimator(IdDodgeRight, false);
             }
             else if (position == Side.Middle)
             {
+                previuosPosition = position;
                 UpdatePlayerXPosition(Side.Right);
-                SetPlayerAnimator(IdDodgeRight, false);
+                if (!_isRolling) SetPlayerAnimator(IdDodgeRight, false);
             }
         }
     }
@@ -285,16 +304,45 @@ public class PlayerController : MonoBehaviour
                 rollTimer = 0;
                 selfCharacterController.center = standCharacterCenter;
                 selfCharacterController.height = standCharacterHeight;
+                if (bodyCapsuleCollider != null)
+                {
+                    bodyCapsuleCollider.center = standCapsuleCenter;
+                    bodyCapsuleCollider.height = standCapsuleHeight;
+                    bodyCapsuleCollider.radius = standCapsuleRadius;
+                }
             }
 
             if (swipeDown && !isJumping)
             {
                 _isRolling = true;
-                rollTimer = 0.5f;
+                rollTimer = 0.7f;
                 selfCharacterController.center = rollCharacterCenter;
                 selfCharacterController.height = rollCharacterHeight;
+                if (bodyCapsuleCollider != null)
+                {
+                    bodyCapsuleCollider.radius = rollCapsuleRadius;
+                    bodyCapsuleCollider.height = rollCapsuleHeight;
+                    bodyCapsuleCollider.center = rollCapsuleCenter;
+                }
                 SetPlayerAnimator(IdRoll, true);
             }
+        }
+        else if (swipeDown && !_isRolling)
+        {
+            // Fast-fall from jump directly into a roll
+            yPosition = -jumpPower * 2f;
+            isJumping = false;
+            _isRolling = true;
+            rollTimer = 0.7f;
+            selfCharacterController.center = rollCharacterCenter;
+            selfCharacterController.height = rollCharacterHeight;
+            if (bodyCapsuleCollider != null)
+            {
+                bodyCapsuleCollider.radius = rollCapsuleRadius;
+                bodyCapsuleCollider.height = rollCapsuleHeight;
+                bodyCapsuleCollider.center = rollCapsuleCenter;
+            }
+            SetPlayerAnimator(IdRoll, true);
         }
     }
 }

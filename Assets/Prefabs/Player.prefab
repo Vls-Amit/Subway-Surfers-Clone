@@ -1671,7 +1671,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   forwardSpeed: 8
   dodgeSpeed: 10
-  jumpPower: 6
+  jumpPower: 8
   position: 0
   previuosPosition: 0
 --- !u!114 &9009446080726746273

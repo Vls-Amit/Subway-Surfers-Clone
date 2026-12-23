@@ -8,7 +8,8 @@
   const FACE_TILT_X = 0.028;
   const FACE_NOD_UP = 0.022;
   const FACE_NOD_DOWN = 0.035;
-  const COOLDOWN_MS = 280;
+  const HORIZ_COOLDOWN_MS = 120;
+  const VERT_COOLDOWN_MS = 200;
 
   const MODE_BODY = "body";
   const MODE_FACE = "face";
@@ -22,23 +23,34 @@
   let controlMode = MODE_BODY;
   let xPosIndex = 1;
   let yPosIndex = 1;
+  let faceHorizState = "Center";
   let midY = null; // body: shoulder mid Y; face: nose mid Y
   let faceMidX = null;
   let lastVideoTime = -1;
   let statusEl = null;
   let modeLabelEl = null;
-  let lastActionAt = 0;
+  let lastHorizAt = 0;
+  let lastVertAt = 0;
 
-  function canAct() {
-    return performance.now() - lastActionAt > COOLDOWN_MS;
+  function canAct(action) {
+    const now = performance.now();
+    if (action === "left" || action === "right") {
+      return now - lastHorizAt > HORIZ_COOLDOWN_MS;
+    }
+    return now - lastVertAt > VERT_COOLDOWN_MS;
   }
 
-  function markActed() {
-    lastActionAt = performance.now();
+  function markActed(action) {
+    const now = performance.now();
+    if (action === "left" || action === "right") {
+      lastHorizAt = now;
+    } else {
+      lastVertAt = now;
+    }
   }
 
   function pressUnity(action) {
-    if (!canAct()) return;
+    if (!canAct(action)) return false;
     const map = {
       left: "PoseLeft",
       right: "PoseRight",
@@ -46,13 +58,13 @@
       down: "PoseDown",
     };
     const method = map[action];
-    if (!method) return;
+    if (!method) return false;
 
     try {
       if (window.unityInstance) {
         window.unityInstance.SendMessage("Player", method);
-        markActed();
-        return;
+        markActed(action);
+        return true;
       }
     } catch (err) {
       console.warn("SendMessage failed, falling back to keyboard", err);
@@ -81,7 +93,8 @@
       target.dispatchEvent(new KeyboardEvent("keyup", opts));
       window.dispatchEvent(new KeyboardEvent("keyup", opts));
     }, 50);
-    markActed();
+    markActed(action);
+    return true;
   }
 
   function setStatus(text) {
@@ -102,6 +115,7 @@
     faceMidX = null;
     xPosIndex = 1;
     yPosIndex = 1;
+    faceHorizState = "Center";
     updateModeLabel();
     if (running) {
       setStatus(
@@ -160,25 +174,34 @@
     }
     xPosIndex = 1;
     yPosIndex = 1;
+    faceHorizState = "Center";
   }
 
   function applyHorizontal(horizontal) {
+    if (controlMode === MODE_FACE) {
+      // Edge-triggered tilt so returning to center re-arms without snapping back
+      if (horizontal === "Left" && faceHorizState !== "Left") {
+        if (pressUnity("left")) faceHorizState = "Left";
+      } else if (horizontal === "Right" && faceHorizState !== "Right") {
+        if (pressUnity("right")) faceHorizState = "Right";
+      } else if (horizontal === "Center" && faceHorizState !== "Center") {
+        faceHorizState = "Center";
+      }
+      return;
+    }
+
     if ((horizontal === "Left" && xPosIndex !== 0) || (horizontal === "Center" && xPosIndex === 2)) {
-      pressUnity("left");
-      xPosIndex = Math.max(0, xPosIndex - 1);
+      if (pressUnity("left")) xPosIndex = Math.max(0, xPosIndex - 1);
     } else if ((horizontal === "Right" && xPosIndex !== 2) || (horizontal === "Center" && xPosIndex === 0)) {
-      pressUnity("right");
-      xPosIndex = Math.min(2, xPosIndex + 1);
+      if (pressUnity("right")) xPosIndex = Math.min(2, xPosIndex + 1);
     }
   }
 
   function applyVertical(posture) {
     if (posture === "Jumping" && yPosIndex === 1) {
-      pressUnity("up");
-      yPosIndex = 2;
+      if (pressUnity("up")) yPosIndex = 2;
     } else if (posture === "Crouching" && yPosIndex === 1) {
-      pressUnity("down");
-      yPosIndex = 0;
+      if (pressUnity("down")) yPosIndex = 0;
     } else if (posture === "Standing" && yPosIndex !== 1) {
       yPosIndex = 1;
     }
