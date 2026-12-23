@@ -71,7 +71,16 @@ public static class WebGLBuilder
                 ").then((unityInstance) => {\n                window.unityInstance = unityInstance;");
         }
 
+        // Preserve modern dark theme CSS across Unity rebuilds
+        var themeSrc = Path.Combine(Directory.GetCurrentDirectory(), "Builds", "pose-control", "webgl-theme.css");
+        var styleDst = Path.Combine(outputPath, "TemplateData", "style.css");
+        if (File.Exists(themeSrc))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(styleDst));
+            File.Copy(themeSrc, styleDst, true);
+        }
+
         File.WriteAllText(indexPath, html);
-        Debug.Log("Injected pose-control.js into WebGL build.");
+        Debug.Log("Injected pose-control.js and theme into WebGL build.");
     }
 }

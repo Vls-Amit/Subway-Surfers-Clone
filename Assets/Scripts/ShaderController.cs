@@ -52,9 +52,10 @@ public class ShaderController : MonoBehaviour
             currentTime += Time.deltaTime;
 
             float t = Mathf.Clamp01(currentTime / timeToCurve);
+            float eased = Mathf.SmoothStep(0f, 1f, t);
 
-            curveXCurrent = Mathf.Lerp(curveX, curveXTarget, t);
-            curveYCurrent = Mathf.Lerp(curveY, curveYTarget, t);
+            curveXCurrent = Mathf.Lerp(curveX, curveXTarget, eased);
+            curveYCurrent = Mathf.Lerp(curveY, curveYTarget, eased);
 
             CurveLevel(curveXCurrent, curveYCurrent);
 

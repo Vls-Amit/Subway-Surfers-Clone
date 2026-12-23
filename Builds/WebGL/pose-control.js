@@ -363,34 +363,40 @@
     const overlay = document.createElement("div");
     overlay.id = "pose-overlay";
     overlay.innerHTML = `
-      <div style="position:fixed;right:12px;bottom:12px;z-index:9999;
-        font-family:system-ui,-apple-system,sans-serif;background:rgba(0,0,0,0.85);
-        color:#fff;padding:12px;border-radius:12px;width:270px;box-shadow:0 8px 24px rgba(0,0,0,.45);">
-        <div style="font-weight:700;margin-bottom:2px;">MediaPipe Pose (Web)</div>
-        <div style="font-size:11px;opacity:.75;margin-bottom:10px;">Pick a control mode</div>
+      <div style="position:fixed;right:16px;bottom:16px;z-index:9999;
+        font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+        background:rgba(12,16,28,0.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+        border:1px solid rgba(255,255,255,0.14);
+        color:#f8fafc;padding:14px;border-radius:16px;width:272px;
+        box-shadow:0 16px 40px rgba(0,0,0,0.5);">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;">
+          <div style="font-weight:700;font-size:14px;letter-spacing:0.2px;">Pose Control</div>
+          <span style="font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(0,200,83,0.18);color:#69f0ae;font-weight:600;">MediaPipe</span>
+        </div>
+        <div style="font-size:11px;color:#94a3b8;margin-bottom:10px;">Switch between body or head steering</div>
 
         <div style="display:flex;gap:6px;margin-bottom:10px;">
-          <button type="button" data-mode="body" class="pose-mode-btn" style="flex:1;padding:8px 6px;border:2px solid #00c853;
-            border-radius:8px;background:#00c853;color:#000;font-weight:700;font-size:12px;cursor:pointer;">
-            Body movement
+          <button type="button" data-mode="body" class="pose-mode-btn" style="flex:1;padding:8px 6px;border:1px solid #00c853;
+            border-radius:10px;background:#00c853;color:#052e16;font-weight:700;font-size:12px;cursor:pointer;transition:all .15s;">
+            Body
           </button>
-          <button type="button" data-mode="face" class="pose-mode-btn" style="flex:1;padding:8px 6px;border:2px solid #555;
-            border-radius:8px;background:#222;color:#fff;font-weight:600;font-size:12px;cursor:pointer;">
-            Face tilt
+          <button type="button" data-mode="face" class="pose-mode-btn" style="flex:1;padding:8px 6px;border:1px solid rgba(255,255,255,0.16);
+            border-radius:10px;background:rgba(255,255,255,0.06);color:#e2e8f0;font-weight:600;font-size:12px;cursor:pointer;transition:all .15s;">
+            Face Tilt
           </button>
         </div>
 
-        <div style="font-size:11px;opacity:.85;margin-bottom:8px;">
-          Active: <span id="pose-mode-label" style="font-weight:700;color:#00e676;">Body movement</span>
+        <div style="font-size:11px;color:#cbd5e1;margin-bottom:8px;">
+          Active: <span id="pose-mode-label" style="font-weight:700;color:#4ade80;">Body movement</span>
         </div>
 
         <canvas id="pose-canvas" width="240" height="180"
-          style="width:240px;height:180px;background:#111;border-radius:8px;transform:scaleX(-1);display:block;"></canvas>
-        <div id="pose-status" style="font-size:12px;margin:8px 0;min-height:36px;line-height:1.35;">
+          style="width:244px;height:180px;background:#0b1120;border:1px solid rgba(255,255,255,0.1);border-radius:10px;transform:scaleX(-1);display:block;"></canvas>
+        <div id="pose-status" style="font-size:12px;color:#cbd5e1;margin:8px 0 10px;min-height:32px;line-height:1.35;">
           Choose a mode, then enable camera.
         </div>
-        <button id="pose-enable" style="width:100%;padding:10px;border:0;border-radius:8px;
-          background:#2979ff;color:#fff;font-weight:700;cursor:pointer;">Enable Camera</button>
+        <button id="pose-enable" style="width:100%;padding:10px;border:0;border-radius:10px;
+          background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 6px 16px rgba(37,99,235,0.35);">Enable Camera</button>
       </div>`;
     document.body.appendChild(overlay);
     canvas = document.getElementById("pose-canvas");
@@ -402,9 +408,9 @@
     function refreshModeButtons() {
       buttons.forEach((btn) => {
         const active = btn.getAttribute("data-mode") === controlMode;
-        btn.style.background = active ? "#00c853" : "#222";
-        btn.style.color = active ? "#000" : "#fff";
-        btn.style.borderColor = active ? "#00c853" : "#555";
+        btn.style.background = active ? "#00c853" : "rgba(255,255,255,0.06)";
+        btn.style.color = active ? "#052e16" : "#e2e8f0";
+        btn.style.borderColor = active ? "#00c853" : "rgba(255,255,255,0.16)";
         btn.style.fontWeight = active ? "700" : "600";
       });
     }

@@ -8,12 +8,23 @@ public class PlayerController : MonoBehaviour
 {
     [Header("Player Settings")]
     [SerializeField] private float forwardSpeed = 10f;
+    [SerializeField] private float maxForwardSpeed = 17f;
+    [SerializeField] private float speedRampPerSecond = 0.18f;
     [SerializeField] private float dodgeSpeed = 8f;
     [SerializeField] private float jumpPower = 10f;
     [SerializeField] private Side position;
     [SerializeField] private Side previuosPosition;
 
+    private float baseForwardSpeed;
+    public float CurrentForwardSpeed => forwardSpeed;
+
     private Transform selfTransform;
+    private Transform visualTransform;
+    private Quaternion visualBaseRotation = Quaternion.identity;
+    private Vector3 visualBaseScale = Vector3.one;
+    private Vector3 targetVisualScale = Vector3.one;
+    private float currentLean;
+    private bool wasGroundedLastFrame = true;
 
     // Variable de movimientos
     private bool swipeLeft, swipeRight, swipeUp, swipeDown;
@@ -107,6 +118,15 @@ public class PlayerController : MonoBehaviour
             rollCapsuleRadius = 0.2f;
         }
         _gameManager = GameObject.Find("GameManager").GetComponent<GameManager>();
+        baseForwardSpeed = forwardSpeed;
+        Transform avatars = transform.Find("avatars") ?? transform.Find("avatar_prefab");
+        if (avatars != null)
+        {
+            visualTransform = avatars;
+            visualBaseRotation = avatars.localRotation;
+            visualBaseScale = avatars.localScale;
+            targetVisualScale = visualBaseScale;
+        }
         if (GetComponent<PoseInputReceiver>() == null)
             gameObject.AddComponent<PoseInputReceiver>();
     }
@@ -115,18 +135,49 @@ public class PlayerController : MonoBehaviour
     {
         if (!_gameManager.GameOver && _gameManager.Go)
         {
+            forwardSpeed = Mathf.Min(maxForwardSpeed, forwardSpeed + speedRampPerSecond * Time.deltaTime);
+            selfAnimator.speed = Mathf.Clamp(forwardSpeed / Mathf.Max(1f, baseForwardSpeed), 1f, 1.45f);
             GetSwipe();
             SetPlayerPosition();
             MovePlayer();
             BlouncePlayer();
             Jump();
             Roll();
+            UpdateProceduralMotion();
         }
+        else if (visualTransform != null && _gameManager.GameOver)
+        {
+            visualTransform.localRotation = Quaternion.Slerp(visualTransform.localRotation, visualBaseRotation, Time.deltaTime * 10f);
+            visualTransform.localScale = Vector3.Lerp(visualTransform.localScale, visualBaseScale, Time.deltaTime * 10f);
+        }
+    }
+
+    private void UpdateProceduralMotion()
+    {
+        if (visualTransform == null) return;
+
+        float dt = Time.deltaTime;
+        float lateralError = newXPosition - xPosition;
+        float desiredLean = Mathf.Clamp(lateralError * -12f, -14f, 14f);
+        currentLean = Mathf.Lerp(currentLean, desiredLean, 1f - Mathf.Exp(-14f * dt));
+        float yaw = Mathf.Clamp(lateralError * 7f, -10f, 10f);
+
+        visualTransform.localRotation = visualBaseRotation * Quaternion.Euler(0f, yaw, currentLean);
+        targetVisualScale = Vector3.Lerp(targetVisualScale, visualBaseScale, 1f - Mathf.Exp(-12f * dt));
+        visualTransform.localScale = Vector3.Lerp(visualTransform.localScale, targetVisualScale, 1f - Mathf.Exp(-18f * dt));
+    }
+
+    private void PulseScale(float xMul, float yMul, float zMul)
+    {
+        if (visualTransform == null) return;
+        targetVisualScale = Vector3.Scale(visualBaseScale, new Vector3(xMul, yMul, zMul));
+        visualTransform.localScale = targetVisualScale;
     }
 
     // Cuando el player muere
     public void Die()
     {
+        selfAnimator.speed = 1f;
         _ = StartCoroutine(FallRoutine());
     }
 
@@ -176,13 +227,13 @@ public class PlayerController : MonoBehaviour
             {
                 previuosPosition = position;
                 UpdatePlayerXPosition(Side.Left);
-                if (!_isRolling) SetPlayerAnimator(IdDodgeLeft, false);
+                if (!_isRolling) SetPlayerAnimator(IdDodgeLeft, true, 0.06f);
             }
             else if (position == Side.Right)
             {
                 previuosPosition = position;
                 UpdatePlayerXPosition(Side.Middle);
-                if (!_isRolling) SetPlayerAnimator(IdDodgeLeft, false);
+                if (!_isRolling) SetPlayerAnimator(IdDodgeLeft, true, 0.06f);
             }
         }
         else if (swipeRight)
@@ -191,13 +242,13 @@ public class PlayerController : MonoBehaviour
             {
                 previuosPosition = position;
                 UpdatePlayerXPosition(Side.Middle);
-                if (!_isRolling) SetPlayerAnimator(IdDodgeRight, false);
+                if (!_isRolling) SetPlayerAnimator(IdDodgeRight, true, 0.06f);
             }
             else if (position == Side.Middle)
             {
                 previuosPosition = position;
                 UpdatePlayerXPosition(Side.Right);
-                if (!_isRolling) SetPlayerAnimator(IdDodgeRight, false);
+                if (!_isRolling) SetPlayerAnimator(IdDodgeRight, true, 0.06f);
             }
         }
     }
@@ -265,6 +316,9 @@ public class PlayerController : MonoBehaviour
     {
         if (selfCharacterController.isGrounded)
         {
+            if (!wasGroundedLastFrame)
+                PulseScale(1.14f, 0.84f, 1.14f);
+            wasGroundedLastFrame = true;
             isJumping = false;
 
             if (selfAnimator.GetCurrentAnimatorStateInfo((int) LayerAnimator.Base).IsName("Fall"))
@@ -274,11 +328,13 @@ public class PlayerController : MonoBehaviour
             {
                 isJumping = true;
                 yPosition = jumpPower;
+                PulseScale(0.88f, 1.18f, 0.88f);
                 SetPlayerAnimator(IdJump, true);
             }
         }
         else
         {
+            wasGroundedLastFrame = false;
             Fall();
         }
     }

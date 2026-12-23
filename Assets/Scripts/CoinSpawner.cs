@@ -139,9 +139,16 @@ public class CoinSpawner : MonoBehaviour
         if (mat.HasProperty("_Color"))
             mat.SetColor("_Color", new Color(1f, 0.84f, 0.1f));
         if (mat.HasProperty("_Metallic"))
-            mat.SetFloat("_Metallic", 0.8f);
+            mat.SetFloat("_Metallic", 0.85f);
         if (mat.HasProperty("_Smoothness"))
-            mat.SetFloat("_Smoothness", 0.75f);
+            mat.SetFloat("_Smoothness", 0.82f);
+        if (mat.HasProperty("_Glossiness"))
+            mat.SetFloat("_Glossiness", 0.82f);
+        if (mat.HasProperty("_EmissionColor"))
+        {
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", new Color(1f, 0.72f, 0.08f) * 0.45f);
+        }
         return mat;
     }
 }

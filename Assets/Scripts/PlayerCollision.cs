@@ -74,6 +74,7 @@ public class PlayerCollision : MonoBehaviour
         if (_collisionY == CollisionY.LowDown && !playerController.IsRolling)
         {
             collider.enabled = false;
+            CameraFollow.Shake(0.18f, 0.16f);
             playerController.SetPlayerAnimator(playerController.IdStumbleLow, false);
         }
         else if (_collisionY == CollisionY.Down)
