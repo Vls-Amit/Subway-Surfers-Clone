@@ -51,7 +51,7 @@ public class PlayerCollision : MonoBehaviour
                 return;
 
             // Allow rolling cleanly underneath jump-or-roll barriers (blocker_jump)
-            if (playerController.IsRolling && collider.gameObject.name.Contains("blocker_jump"))
+            if (playerController.IsRolling && collider.gameObject.name.IndexOf("blocker_jump", System.StringComparison.OrdinalIgnoreCase) >= 0)
                 return;
 
             // Ignore grazing the underside of an overhead obstacle while rolling

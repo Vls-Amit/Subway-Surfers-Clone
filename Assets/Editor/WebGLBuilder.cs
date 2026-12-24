@@ -80,6 +80,17 @@ public static class WebGLBuilder
             File.Copy(themeSrc, styleDst, true);
         }
 
+        // Cache-bust WebGL data/wasm URLs so browsers always fetch the latest build
+        var version = System.DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+        html = System.Text.RegularExpressions.Regex.Replace(
+            html,
+            @"(WebGL\.(?:data|framework\.js|wasm)\.unityweb)(?:\?v=[0-9]+)?",
+            $"$1?v={version}");
+        html = System.Text.RegularExpressions.Regex.Replace(
+            html,
+            @"pose-control\.js(?:\?v=[0-9]+)?",
+            $"pose-control.js?v={version}");
+
         File.WriteAllText(indexPath, html);
         Debug.Log("Injected pose-control.js and theme into WebGL build.");
     }

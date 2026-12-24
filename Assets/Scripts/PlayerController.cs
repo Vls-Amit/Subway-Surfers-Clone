@@ -41,6 +41,7 @@ public class PlayerController : MonoBehaviour
     private float yPosition;
     private Vector3 standCharacterCenter;
     private float standCharacterHeight;
+    private float standStepOffset;
     private Vector3 rollCharacterCenter;
     private float rollCharacterHeight;
     private CapsuleCollider bodyCapsuleCollider;
@@ -108,7 +109,8 @@ public class PlayerController : MonoBehaviour
         yPosition = -7f;
         standCharacterCenter = selfCharacterController.center;
         standCharacterHeight = selfCharacterController.height;
-        selfCharacterController.stepOffset = Mathf.Max(selfCharacterController.stepOffset, 0.45f);
+        standStepOffset = Mathf.Max(selfCharacterController.stepOffset, 0.45f);
+        selfCharacterController.stepOffset = standStepOffset;
         rollCharacterCenter = new Vector3(0, 0.2f, 0);
         rollCharacterHeight = 0.4f;
         if (bodyCapsuleCollider != null)
@@ -381,6 +383,7 @@ public class PlayerController : MonoBehaviour
                 rollTimer = 0;
                 selfCharacterController.center = standCharacterCenter;
                 selfCharacterController.height = standCharacterHeight;
+                selfCharacterController.stepOffset = standStepOffset;
                 if (bodyCapsuleCollider != null)
                 {
                     bodyCapsuleCollider.center = standCapsuleCenter;
@@ -392,9 +395,10 @@ public class PlayerController : MonoBehaviour
             if (swipeDown && !isJumping)
             {
                 _isRolling = true;
-                rollTimer = 0.7f;
+                rollTimer = 0.85f;
                 selfCharacterController.center = rollCharacterCenter;
                 selfCharacterController.height = rollCharacterHeight;
+                selfCharacterController.stepOffset = 0.15f;
                 if (bodyCapsuleCollider != null)
                 {
                     bodyCapsuleCollider.radius = rollCapsuleRadius;
@@ -410,9 +414,10 @@ public class PlayerController : MonoBehaviour
             yPosition = -jumpPower * 2f;
             isJumping = false;
             _isRolling = true;
-            rollTimer = 0.7f;
+            rollTimer = 0.85f;
             selfCharacterController.center = rollCharacterCenter;
             selfCharacterController.height = rollCharacterHeight;
+            selfCharacterController.stepOffset = 0.15f;
             if (bodyCapsuleCollider != null)
             {
                 bodyCapsuleCollider.radius = rollCapsuleRadius;
