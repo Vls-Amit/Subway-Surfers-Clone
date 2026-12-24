@@ -108,6 +108,7 @@ public class PlayerController : MonoBehaviour
         yPosition = -7f;
         standCharacterCenter = selfCharacterController.center;
         standCharacterHeight = selfCharacterController.height;
+        selfCharacterController.stepOffset = Mathf.Max(selfCharacterController.stepOffset, 0.45f);
         rollCharacterCenter = new Vector3(0, 0.2f, 0);
         rollCharacterHeight = 0.4f;
         if (bodyCapsuleCollider != null)
@@ -326,6 +327,10 @@ public class PlayerController : MonoBehaviour
             wasGroundedLastFrame = true;
             isJumping = false;
 
+            // Prevent accumulated downward velocity from slamming into ramp/train edges
+            if (yPosition < -2f)
+                yPosition = -2f;
+
             if (selfAnimator.GetCurrentAnimatorStateInfo((int) LayerAnimator.Base).IsName("Fall"))
                 SetPlayerAnimator(IdLanding, false);
 
@@ -344,12 +349,23 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    private bool IsGroundNear(float distance)
+    {
+        RaycastHit[] hits = Physics.RaycastAll(selfTransform.position + Vector3.up * 0.25f, Vector3.down, distance);
+        foreach (var h in hits)
+        {
+            if (h.transform.IsChildOf(selfTransform) || h.collider.isTrigger) continue;
+            return true;
+        }
+        return false;
+    }
+
     private void Fall()
     {
         yPosition -= jumpPower * 2 * Time.deltaTime;
 
-        // En caso que el juego este en curso llamamos a la animacion de caida
-        if (selfCharacterController.velocity.y <= 0 && !_gameManager.GameOver)
+        // Avoid flickering Fall animation when cresting a ramp lip onto a train roof
+        if (selfCharacterController.velocity.y < -2.2f && !IsGroundNear(0.65f) && !_gameManager.GameOver)
             SetPlayerAnimator(IdFall, true);
     }
 

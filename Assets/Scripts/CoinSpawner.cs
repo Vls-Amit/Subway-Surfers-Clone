@@ -81,9 +81,17 @@ public class CoinSpawner : MonoBehaviour
 
     private void SpawnCoin(float x, float z)
     {
+        float y = coinHeight;
+        // Lift coins onto train roofs and ramps when present below
+        if (Physics.Raycast(new Vector3(x, 6.0f, z), Vector3.down, out RaycastHit hit, 6.5f))
+        {
+            if (hit.collider.CompareTag("Train") || hit.collider.CompareTag("MovingTrain") || hit.collider.CompareTag("Ramp"))
+                y = hit.point.y + coinHeight;
+        }
+
         var coin = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         coin.name = "Coin";
-        coin.transform.position = new Vector3(x, coinHeight, z);
+        coin.transform.position = new Vector3(x, y, z);
         coin.transform.localScale = new Vector3(coinScale, 0.08f, coinScale);
         coin.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
 

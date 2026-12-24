@@ -45,6 +45,15 @@ public class PlayerCollision : MonoBehaviour
         // Aseguramos que las colisiones de impacto no se ejecuten cuando subimos a una rampa (Objetos con tag: Ramp)
         if (!collider.CompareTag("Ramp"))
         {
+            // Allow smoothly running up ramps onto train roofs and hopping train-to-train
+            bool isTrain = collider.CompareTag("Train") || collider.CompareTag("MovingTrain");
+            if (isTrain && characterController.bounds.min.y >= collider.bounds.max.y - 0.55f)
+                return;
+
+            // Allow rolling cleanly underneath jump-or-roll barriers (blocker_jump)
+            if (playerController.IsRolling && collider.gameObject.name.Contains("blocker_jump"))
+                return;
+
             // Ignore grazing the underside of an overhead obstacle while rolling
             if (playerController.IsRolling && characterController.bounds.max.y <= collider.bounds.min.y + 0.15f)
                 return;

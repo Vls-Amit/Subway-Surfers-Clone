@@ -103,10 +103,18 @@ public class CameraFollow : MonoBehaviour
     // Calculamos el offset de la camara para dar seguimiento al salto segun la distancia seteada contra el nivel del suelo
     private void UpdateCameraOffset()
     {
-        if (Physics.Raycast(target.position, Vector3.down, out hitInfo, maxDistance))
+        float rayDist = Mathf.Max(maxDistance, 8f);
+        RaycastHit[] hits = Physics.RaycastAll(target.position + Vector3.up * 0.6f, Vector3.down, rayDist);
+        float bestY = float.NegativeInfinity;
+        foreach (var h in hits)
         {
-            y = Mathf.Lerp(y, hitInfo.point.y, Time.deltaTime * speedOffset);
+            if (h.transform.IsChildOf(target) || h.collider.isTrigger || h.collider.CompareTag("Coin"))
+                continue;
+            if (h.point.y > bestY)
+                bestY = h.point.y;
         }
+        if (bestY > float.NegativeInfinity)
+            y = Mathf.Lerp(y, bestY, Time.deltaTime * speedOffset);
 
         followPosition.y = cameraOffset.y + y;
     }
