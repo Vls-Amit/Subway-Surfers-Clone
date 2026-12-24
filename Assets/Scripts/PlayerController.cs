@@ -19,6 +19,11 @@ public class PlayerController : MonoBehaviour
     private float baseDodgeSpeed;
     public float CurrentForwardSpeed => forwardSpeed;
     public float SpeedMultiplier => baseForwardSpeed > 0.01f ? forwardSpeed / baseForwardSpeed : 1f;
+    public bool IsGroundedNow => selfCharacterController != null && selfCharacterController.isGrounded;
+    public bool IsOnTrainRoof => IsGroundedNow && selfTransform != null && selfTransform.position.y > 1.8f;
+
+    private float coyoteTimer;
+    private const float CoyoteTimeDuration = 0.18f;
 
     private Transform selfTransform;
     private Transform visualTransform;
@@ -328,6 +333,7 @@ public class PlayerController : MonoBehaviour
                 PulseScale(1.14f, 0.84f, 1.14f);
             wasGroundedLastFrame = true;
             isJumping = false;
+            coyoteTimer = CoyoteTimeDuration;
 
             // Prevent accumulated downward velocity from slamming into ramp/train edges
             if (yPosition < -2f)
@@ -335,19 +341,22 @@ public class PlayerController : MonoBehaviour
 
             if (selfAnimator.GetCurrentAnimatorStateInfo((int) LayerAnimator.Base).IsName("Fall"))
                 SetPlayerAnimator(IdLanding, false);
-
-            if (swipeUp && !_isRolling)
-            {
-                isJumping = true;
-                yPosition = jumpPower;
-                PulseScale(0.88f, 1.18f, 0.88f);
-                SetPlayerAnimator(IdJump, true);
-            }
         }
         else
         {
             wasGroundedLastFrame = false;
+            coyoteTimer = Mathf.Max(0f, coyoteTimer - Time.deltaTime);
             Fall();
+        }
+
+        // Allow responsive jumping while grounded OR briefly after running off a train roof (coyote time)
+        if (swipeUp && !_isRolling && coyoteTimer > 0f)
+        {
+            coyoteTimer = 0f;
+            isJumping = true;
+            yPosition = jumpPower;
+            PulseScale(0.88f, 1.18f, 0.88f);
+            SetPlayerAnimator(IdJump, true);
         }
     }
 

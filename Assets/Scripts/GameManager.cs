@@ -20,6 +20,8 @@ public class GameManager : MonoBehaviour
     private float lastPlayerZ;
     private float magnetTimeRemaining;
     private float magnetDuration = 10f;
+    private float ghostTimeRemaining;
+    private float ghostDuration = 8f;
 
     public bool GameOver { get => _gameOver; set => _gameOver = value; }
     public bool Go { get => _go; set => _go = value; }
@@ -27,6 +29,8 @@ public class GameManager : MonoBehaviour
     public int Coins => coins;
     public bool IsMagnetActive => magnetTimeRemaining > 0f;
     public float MagnetTimeRemaining => magnetTimeRemaining;
+    public bool IsGhostActive => ghostTimeRemaining > 0f;
+    public float GhostTimeRemaining => ghostTimeRemaining;
     public float PlayerSpeed => playerController != null ? playerController.CurrentForwardSpeed : 10f;
 
     private Texture2D pillBgTex;
@@ -34,6 +38,7 @@ public class GameManager : MonoBehaviour
     private Texture2D buttonHoverTex;
     private Texture2D magnetBgTex;
     private Texture2D magnetFillTex;
+    private Texture2D ghostFillTex;
     private GUIStyle labelStyle;
     private GUIStyle subLabelStyle;
     private GUIStyle countdownStyle;
@@ -56,6 +61,9 @@ public class GameManager : MonoBehaviour
         if (GetComponent<MagnetSpawner>() == null)
             gameObject.AddComponent<MagnetSpawner>();
 
+        if (GetComponent<GhostSpawner>() == null)
+            gameObject.AddComponent<GhostSpawner>();
+
         _ = StartCoroutine(CountDownCourutine());
     }
 
@@ -66,10 +74,16 @@ public class GameManager : MonoBehaviour
         if (magnetTimeRemaining > 0f)
             magnetTimeRemaining = Mathf.Max(0f, magnetTimeRemaining - Time.deltaTime);
 
+        if (ghostTimeRemaining > 0f)
+            ghostTimeRemaining = Mathf.Max(0f, ghostTimeRemaining - Time.deltaTime);
+
         float playerZ = playerTransform.position.z;
         float delta = playerZ - lastPlayerZ;
         if (delta > 0f)
-            distanceScore += delta * scorePerMeter;
+        {
+            float roofBonus = (playerController != null && playerController.IsOnTrainRoof) ? 2f : 1f;
+            distanceScore += delta * scorePerMeter * roofBonus;
+        }
         lastPlayerZ = playerZ;
     }
 
@@ -78,6 +92,13 @@ public class GameManager : MonoBehaviour
         if (_gameOver) return;
         magnetDuration = Mathf.Max(1f, duration);
         magnetTimeRemaining = magnetDuration;
+    }
+
+    public void ActivateGhost(float duration)
+    {
+        if (_gameOver) return;
+        ghostDuration = Mathf.Max(1f, duration);
+        ghostTimeRemaining = ghostDuration;
     }
 
     public void AddCoin(int amount = 1)
@@ -134,6 +155,7 @@ public class GameManager : MonoBehaviour
         buttonHoverTex = MakeColorTex(new Color(0.08f, 0.84f, 0.50f, 1f));
         magnetBgTex = MakeColorTex(new Color(0.12f, 0.18f, 0.28f, 0.85f));
         magnetFillTex = MakeColorTex(new Color(0.10f, 0.86f, 1.0f, 1f));
+        ghostFillTex = MakeColorTex(new Color(0.72f, 0.42f, 1.0f, 1f));
 
         labelStyle = new GUIStyle(GUI.skin.label)
         {
@@ -192,16 +214,37 @@ public class GameManager : MonoBehaviour
         labelStyle.fontSize = 26;
         labelStyle.normal.textColor = Color.white;
 
-        // Active Magnet buff indicator bar
+        // Active buff bars (Magnet, Ghost, Roof 2x bonus)
+        float buffY = 136f;
+        var buffStyle = new GUIStyle(labelStyle) { fontSize = 16 };
+
         if (IsMagnetActive)
         {
             float pct = Mathf.Clamp01(magnetTimeRemaining / Mathf.Max(0.01f, magnetDuration));
-            GUI.Box(new Rect(18, 136, 224, 42), GUIContent.none, cardStyle);
-            var buffStyle = new GUIStyle(labelStyle) { fontSize = 16 };
+            GUI.Box(new Rect(18, buffY, 224, 42), GUIContent.none, cardStyle);
             buffStyle.normal.textColor = new Color(0.25f, 0.94f, 1f);
-            GUI.Label(new Rect(32, 140, 196, 20), $"MAGNET  {magnetTimeRemaining:0.0}s", buffStyle);
-            GUI.DrawTexture(new Rect(32, 162, 196, 8), magnetBgTex);
-            GUI.DrawTexture(new Rect(32, 162, 196 * pct, 8), magnetFillTex);
+            GUI.Label(new Rect(32, buffY + 4, 196, 20), $"MAGNET  {magnetTimeRemaining:0.0}s", buffStyle);
+            GUI.DrawTexture(new Rect(32, buffY + 26, 196, 8), magnetBgTex);
+            GUI.DrawTexture(new Rect(32, buffY + 26, 196 * pct, 8), magnetFillTex);
+            buffY += 50f;
+        }
+
+        if (IsGhostActive)
+        {
+            float pct = Mathf.Clamp01(ghostTimeRemaining / Mathf.Max(0.01f, ghostDuration));
+            GUI.Box(new Rect(18, buffY, 224, 42), GUIContent.none, cardStyle);
+            buffStyle.normal.textColor = new Color(0.82f, 0.58f, 1f);
+            GUI.Label(new Rect(32, buffY + 4, 196, 20), $"GHOST  {ghostTimeRemaining:0.0}s", buffStyle);
+            GUI.DrawTexture(new Rect(32, buffY + 26, 196, 8), magnetBgTex);
+            GUI.DrawTexture(new Rect(32, buffY + 26, 196 * pct, 8), ghostFillTex);
+            buffY += 50f;
+        }
+
+        if (playerController != null && playerController.IsOnTrainRoof && !_gameOver)
+        {
+            GUI.Box(new Rect(18, buffY, 224, 30), GUIContent.none, cardStyle);
+            buffStyle.normal.textColor = new Color(1f, 0.88f, 0.28f);
+            GUI.Label(new Rect(32, buffY + 5, 196, 20), "ROOF RUN  2x SCORE", buffStyle);
         }
 
         // Top-right quick restart button
