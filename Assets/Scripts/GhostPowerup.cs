@@ -324,6 +324,7 @@ public class GhostPickup : MonoBehaviour
         collected = true;
         if (gameManager != null)
             gameManager.ActivateGhost(duration);
+        SoundManager.PlayPowerup();
         CameraFollow.Shake(0.14f, 0.14f);
         StartCoroutine(CollectPop());
     }

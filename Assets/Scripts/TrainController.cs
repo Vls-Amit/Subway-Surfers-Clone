@@ -95,6 +95,12 @@ public class TrainController : MonoBehaviour
         moveTrain = false;
     }
 
+    public void SetStartPosition(Vector3 pos)
+    {
+        startTrainPosition = pos;
+        limitToMove = pos.z - scopeDistance;
+    }
+
     private void ResetTrainAttributes()
     {
         SetInitRigibodyConstraints();

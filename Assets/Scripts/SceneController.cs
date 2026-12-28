@@ -25,6 +25,7 @@ public class SceneController : MonoBehaviour
         if (playerTransform.position.z >= limit)
         {
             playerTransform.position = new Vector3(playerTransform.position.x, playerTransform.position.y, 0 + offsetOnResetPosition);
+            ObstacleRandomizer.RandomizeAll();
         }
     }
 

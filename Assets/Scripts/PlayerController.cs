@@ -240,12 +240,14 @@ public class PlayerController : MonoBehaviour
             {
                 previuosPosition = position;
                 UpdatePlayerXPosition(Side.Left);
+                SoundManager.PlayDodge();
                 if (!_isRolling) SetPlayerAnimator(IdDodgeLeft, true, 0.06f);
             }
             else if (position == Side.Right)
             {
                 previuosPosition = position;
                 UpdatePlayerXPosition(Side.Middle);
+                SoundManager.PlayDodge();
                 if (!_isRolling) SetPlayerAnimator(IdDodgeLeft, true, 0.06f);
             }
         }
@@ -255,12 +257,14 @@ public class PlayerController : MonoBehaviour
             {
                 previuosPosition = position;
                 UpdatePlayerXPosition(Side.Middle);
+                SoundManager.PlayDodge();
                 if (!_isRolling) SetPlayerAnimator(IdDodgeRight, true, 0.06f);
             }
             else if (position == Side.Middle)
             {
                 previuosPosition = position;
                 UpdatePlayerXPosition(Side.Right);
+                SoundManager.PlayDodge();
                 if (!_isRolling) SetPlayerAnimator(IdDodgeRight, true, 0.06f);
             }
         }
@@ -356,6 +360,7 @@ public class PlayerController : MonoBehaviour
             isJumping = true;
             yPosition = jumpPower;
             PulseScale(0.88f, 1.18f, 0.88f);
+            SoundManager.PlayJump();
             SetPlayerAnimator(IdJump, true);
         }
     }
@@ -415,6 +420,7 @@ public class PlayerController : MonoBehaviour
                     bodyCapsuleCollider.center = rollCapsuleCenter;
                 }
                 SetPlayerAnimator(IdRoll, true);
+                SoundManager.PlayRoll();
             }
         }
         else if (swipeDown && !_isRolling)
@@ -434,6 +440,7 @@ public class PlayerController : MonoBehaviour
                 bodyCapsuleCollider.center = rollCapsuleCenter;
             }
             SetPlayerAnimator(IdRoll, true);
+            SoundManager.PlayRoll();
         }
     }
 }

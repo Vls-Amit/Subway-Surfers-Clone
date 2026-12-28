@@ -97,6 +97,7 @@ public class PlayerCollision : MonoBehaviour
             {
                 collider.enabled = false;
                 CameraFollow.Shake(0.18f, 0.16f);
+                SoundManager.PlayStumble();
                 playerController.SetPlayerAnimator(playerController.IdStumbleLow, false);
             }
             else

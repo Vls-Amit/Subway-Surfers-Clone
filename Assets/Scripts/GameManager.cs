@@ -64,6 +64,12 @@ public class GameManager : MonoBehaviour
         if (GetComponent<GhostSpawner>() == null)
             gameObject.AddComponent<GhostSpawner>();
 
+        if (GetComponent<ObstacleRandomizer>() == null)
+            gameObject.AddComponent<ObstacleRandomizer>();
+
+        if (GetComponent<SoundManager>() == null)
+            gameObject.AddComponent<SoundManager>();
+
         _ = StartCoroutine(CountDownCourutine());
     }
 
@@ -134,6 +140,7 @@ public class GameManager : MonoBehaviour
         _gameOver = true;
         _go = false;
         CameraFollow.Shake(0.42f, 0.35f);
+        SoundManager.PlayCrash();
         playerController.Die();
     }
 
@@ -247,10 +254,14 @@ public class GameManager : MonoBehaviour
             GUI.Label(new Rect(32, buffY + 5, 196, 20), "ROOF RUN  2x SCORE", buffStyle);
         }
 
-        // Top-right quick restart button
+        // Top-right quick restart + sound mute buttons
         if (GUI.Button(new Rect(Screen.width - 138, 18, 120, 42), "RESTART", buttonStyle))
         {
             SceneManager.LoadScene("Prototype");
+        }
+        if (GUI.Button(new Rect(Screen.width - 266, 18, 120, 42), SoundManager.IsMuted ? "SOUND: OFF" : "SOUND: ON", buttonStyle))
+        {
+            SoundManager.ToggleMute();
         }
 
         // Centered countdown pop
