@@ -113,12 +113,13 @@ public class GhostSpawner : MonoBehaviour
     {
         Shader std = Shader.Find("Standard") ?? Shader.Find("Unlit/Color");
 
-        orbCoreMat = MakeTransparentMat(std, new Color(0.68f, 0.38f, 1.0f, 0.72f), new Color(0.58f, 0.28f, 1.0f) * 1.1f);
-        orbRingMat = MakeTransparentMat(std, new Color(0.28f, 0.92f, 1.0f, 0.85f), new Color(0.2f, 0.88f, 1.0f) * 1.2f);
-        ghostBodyMat = MakeTransparentMat(std, new Color(0.55f, 0.78f, 1.0f, 0.38f), new Color(0.48f, 0.35f, 1.0f) * 0.85f);
+        orbCoreMat = MakeTransparentMat(std, new Color(0.68f, 0.38f, 1.0f, 0.72f), new Color(0.58f, 0.28f, 1.0f) * 1.1f, false);
+        orbRingMat = MakeTransparentMat(std, new Color(0.28f, 0.92f, 1.0f, 0.85f), new Color(0.2f, 0.88f, 1.0f) * 1.2f, false);
+        // ZWrite=1 prevents SkinnedMeshRenderer body parts from self-sorting/flickering in WebGL
+        ghostBodyMat = MakeTransparentMat(std, new Color(0.52f, 0.82f, 1.0f, 0.46f), new Color(0.42f, 0.45f, 1.0f) * 0.75f, true);
     }
 
-    private static Material MakeTransparentMat(Shader shader, Color albedo, Color emission)
+    private static Material MakeTransparentMat(Shader shader, Color albedo, Color emission, bool zWrite)
     {
         Material mat = new Material(shader);
         mat.color = albedo;
@@ -127,7 +128,7 @@ public class GhostSpawner : MonoBehaviour
         if (mat.HasProperty("_Mode")) mat.SetFloat("_Mode", 3f);
         mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
         mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-        mat.SetInt("_ZWrite", 0);
+        mat.SetInt("_ZWrite", zWrite ? 1 : 0);
         mat.DisableKeyword("_ALPHATEST_ON");
         mat.EnableKeyword("_ALPHABLEND_ON");
         mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
@@ -230,10 +231,8 @@ public class GhostSpawner : MonoBehaviour
     {
         if (ghostBodyMat == null) return;
         float rem = gameManager.GhostTimeRemaining;
-        float alpha = 0.36f + Mathf.Sin(Time.time * 10f) * 0.08f;
-        // Flicker gently in the final 2 seconds as a visual heads-up
-        if (rem < 2.0f)
-            alpha = Mathf.Lerp(0.18f, 0.72f, 0.5f + 0.5f * Mathf.Sin(Time.time * 24f));
+        // Steady translucent glow — smoothly fades back solid in the final 0.7s (no harsh flicker)
+        float alpha = rem < 0.7f ? Mathf.Lerp(0.9f, 0.46f, rem / 0.7f) : 0.46f;
 
         Color c = ghostBodyMat.color;
         c.a = alpha;

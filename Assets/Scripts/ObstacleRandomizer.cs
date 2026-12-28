@@ -68,8 +68,9 @@ public class ObstacleRandomizer : MonoBehaviour
             if (col == null || col.isTrigger) continue;
 
             Transform t = col.transform;
-            // Climb to the tagged root for compound prefabs like Train_ramp/Collision
-            if (!IsTargetTag(t.tag) && t.parent != null && IsTargetTag(t.parent.tag))
+            // Climb to the highest target-tagged ancestor (e.g. Train_ramp/Collision -> Train_ramp)
+            // so the visible mesh and its collider ALWAYS move together!
+            while (t.parent != null && IsTargetTag(t.parent.tag))
                 t = t.parent;
 
             if (!IsTargetTag(t.tag)) continue;
@@ -104,7 +105,7 @@ public class ObstacleRandomizer : MonoBehaviour
 
         foreach (var it in items)
         {
-            if (current == null || it.minZ > currentMaxZ + 4f)
+            if (current == null || it.minZ > currentMaxZ + 8f)
             {
                 current = new List<ItemData> { it };
                 chunks.Add(current);
