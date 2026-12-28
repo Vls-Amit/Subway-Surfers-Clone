@@ -54,12 +54,16 @@ public class PlayerCollision : MonoBehaviour
             if (isTrain && characterController.bounds.min.y >= collider.bounds.max.y - 0.65f)
                 return;
 
+            // Medium barrier (blocker_standard) supports BOTH rolling under and jumping over
+            if (playerController.IsRolling && collider.gameObject.name.IndexOf("blocker_standard", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return;
+
             // Ignore grazing the underside of an overhead obstacle while rolling
             if (playerController.IsRolling && characterController.bounds.max.y <= collider.bounds.min.y + 0.15f)
                 return;
 
-            // Ignore barely clipping the top edge of a low obstacle while jumping over it
-            if (characterController.bounds.min.y >= collider.bounds.max.y - 0.25f)
+            // Ignore barely clipping the top edge of a low/medium obstacle while jumping over it
+            if (characterController.bounds.min.y >= collider.bounds.max.y - 0.30f)
                 return;
 
             // Short jump barrier (blocker_jump) is jump-only: rolling or running into it defeats you
