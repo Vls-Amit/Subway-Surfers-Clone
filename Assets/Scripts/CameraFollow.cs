@@ -75,7 +75,7 @@ public class CameraFollow : MonoBehaviour
         currentTilt = Mathf.Lerp(currentTilt, targetTilt, 1f - Mathf.Exp(-10f * dt));
 
         followPosition = new Vector3(currentX, cameraOffset.y + y, target.position.z + cameraOffset.z);
-        UpdateCameraOffset();
+        UpdateCameraOffset(dt);
 
         // Impact screen shake
         Vector3 shakeOffset = Vector3.zero;
@@ -100,21 +100,46 @@ public class CameraFollow : MonoBehaviour
         }
     }
 
-    // Calculamos el offset de la camara para dar seguimiento al salto segun la distancia seteada contra el nivel del suelo
-    private void UpdateCameraOffset()
+    // Keep exact same runner framing on ground, climbing ramps, and running on train roofs
+    private void UpdateCameraOffset(float dt)
     {
-        float rayDist = Mathf.Max(maxDistance, 8f);
+        float rayDist = Mathf.Max(maxDistance, 10f);
         RaycastHit[] hits = Physics.RaycastAll(target.position + Vector3.up * 0.6f, Vector3.down, rayDist);
         float bestY = float.NegativeInfinity;
+        bool onRampOrTrain = false;
+
         foreach (var h in hits)
         {
-            if (h.transform.IsChildOf(target) || h.collider.isTrigger || h.collider.CompareTag("Coin"))
+            if (h.transform.IsChildOf(target) || h.collider.isTrigger)
                 continue;
+            if (h.collider.CompareTag("Coin") || h.collider.CompareTag("Obstacle"))
+                continue;
+            // Never snap upward onto something sitting above the player's feet
+            if (h.point.y > target.position.y + 0.55f)
+                continue;
+
             if (h.point.y > bestY)
+            {
                 bestY = h.point.y;
+                onRampOrTrain = h.collider.CompareTag("Ramp") ||
+                                h.collider.CompareTag("Train") ||
+                                h.collider.CompareTag("MovingTrain");
+            }
         }
-        if (bestY > float.NegativeInfinity)
-            y = Mathf.Lerp(y, bestY, Time.deltaTime * speedOffset);
+
+        float surfaceY = bestY > float.NegativeInfinity ? bestY : 0f;
+
+        // When climbing a ramp or running on a train roof, track player height tightly
+        // so the camera NEVER lags behind below the train roof and keeps the exact same view.
+        if (onRampOrTrain && target.position.y > surfaceY - 0.1f)
+            surfaceY = Mathf.Max(surfaceY, target.position.y);
+
+        float followRate = surfaceY > y ? (onRampOrTrain ? 20f : 12f) : 9f;
+        y = Mathf.Lerp(y, surfaceY, 1f - Mathf.Exp(-followRate * dt));
+
+        // Hard floor guard while on ramp/train so steep climbs never hide the runner
+        if (onRampOrTrain && y < target.position.y - 0.25f)
+            y = target.position.y - 0.25f;
 
         followPosition.y = cameraOffset.y + y;
     }
