@@ -61,6 +61,7 @@ public class PlayerController : MonoBehaviour
     private Animator selfAnimator;
     private int IdDodgeLeft = Animator.StringToHash("DodgeLeft");
     private int IdDodgeRight = Animator.StringToHash("DodgeRight");
+    private int IdRun = Animator.StringToHash("Run");
     private int IdJump = Animator.StringToHash("Jump");
     private int IdFall = Animator.StringToHash("Fall");
     private int IdLanding = Animator.StringToHash("Landing");
@@ -340,6 +341,7 @@ public class PlayerController : MonoBehaviour
                 PulseScale(1.16f, 0.82f, 1.16f);
                 VisualFX.SpawnLandingPuff(selfTransform.position, true);
             }
+            bool justLanded = !wasGroundedLastFrame;
             wasGroundedLastFrame = true;
             isJumping = false;
             coyoteTimer = CoyoteTimeDuration;
@@ -348,8 +350,18 @@ public class PlayerController : MonoBehaviour
             if (yPosition < -2f)
                 yPosition = -2f;
 
-            if (selfAnimator.GetCurrentAnimatorStateInfo((int) LayerAnimator.Base).IsName("Fall"))
-                SetPlayerAnimator(IdLanding, true, 0.08f);
+            var baseState = selfAnimator.GetCurrentAnimatorStateInfo((int) LayerAnimator.Base);
+            if (!_isRolling && !selfAnimator.IsInTransition((int) LayerAnimator.Base))
+            {
+                if (baseState.IsName("Fall") || (baseState.IsName("Jump") && (justLanded || baseState.normalizedTime > 0.3f)))
+                {
+                    SetPlayerAnimator(IdLanding, true, 0.08f);
+                }
+                else if (justLanded && !baseState.IsName("Run") && !baseState.IsName("Landing"))
+                {
+                    SetPlayerAnimator(IdRun, true, 0.08f);
+                }
+            }
         }
         else
         {
@@ -385,8 +397,10 @@ public class PlayerController : MonoBehaviour
     {
         yPosition -= jumpPower * 2 * Time.deltaTime;
 
-        // Avoid flickering Fall animation when cresting a ramp lip onto a train roof
-        if (selfCharacterController.velocity.y < -2.2f && !IsGroundNear(0.65f) && !_gameManager.GameOver)
+        // Transition cleanly into Fall on real downward jumps, without flickering on ramp lips
+        bool realDrop = isJumping ? selfCharacterController.velocity.y < -1.0f
+                                  : (selfCharacterController.velocity.y < -2.2f && !IsGroundNear(0.65f));
+        if (realDrop && !_gameManager.GameOver && !_isRolling)
             SetPlayerAnimator(IdFall, true);
     }
 
