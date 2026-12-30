@@ -124,6 +124,10 @@ public static class WebGLBuilder
             $"$1?v={version}");
         html = System.Text.RegularExpressions.Regex.Replace(
             html,
+            @"TemplateData/style\.css(?:\?v=[0-9]+)?",
+            $"TemplateData/style.css?v={version}");
+        html = System.Text.RegularExpressions.Regex.Replace(
+            html,
             @"pose-control\.js(?:\?v=[0-9]+)?",
             $"pose-control.js?v={version}");
 

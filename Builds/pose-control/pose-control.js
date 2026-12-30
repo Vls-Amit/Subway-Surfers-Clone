@@ -492,49 +492,123 @@
   function buildUI() {
     if (document.getElementById("pose-overlay")) return;
 
+    const isMobile = () => window.innerWidth <= 720;
+
+    // Compact responsive styles so the panel never blocks the game on phone or PC
+    if (!document.getElementById("pose-control-styles")) {
+      const style = document.createElement("style");
+      style.id = "pose-control-styles";
+      style.textContent = `
+        #pose-toggle-btn {
+          position: fixed; right: 12px; bottom: 12px; z-index: 9999;
+          display: flex; align-items: center; gap: 6px;
+          padding: 9px 14px; border-radius: 999px;
+          border: 1px solid rgba(255,255,255,0.22);
+          background: rgba(12,16,28,0.82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+          color: #f8fafc; font-family: system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+          font-size: 13px; font-weight: 700; cursor: pointer;
+          box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+          transition: transform .15s, background .15s;
+        }
+        #pose-toggle-btn:hover { background: rgba(24,32,52,0.92); transform: translateY(-1px); }
+        #pose-toggle-dot {
+          width: 8px; height: 8px; border-radius: 50%;
+          background: #64748b; display: inline-block;
+        }
+        #pose-toggle-dot.on { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+        #pose-panel {
+          position: fixed; right: 12px; bottom: 12px; z-index: 9999;
+          font-family: system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+          background: rgba(12,16,28,0.84); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+          border: 1px solid rgba(255,255,255,0.16);
+          color: #f8fafc; padding: 12px; border-radius: 16px; width: 256px;
+          box-shadow: 0 16px 40px rgba(0,0,0,0.55);
+          box-sizing: border-box;
+        }
+        #pose-panel.collapsed { display: none; }
+        #pose-canvas {
+          width: 100%; height: auto; aspect-ratio: 4 / 3;
+          background: #0b1120; border: 1px solid rgba(255,255,255,0.1);
+          border-radius: 10px; transform: scaleX(-1); display: block;
+        }
+        @media (max-width: 720px) {
+          #pose-panel { width: 178px; padding: 9px; border-radius: 12px; right: 8px; bottom: 8px; }
+          #pose-toggle-btn { right: 8px; bottom: 8px; padding: 7px 11px; font-size: 12px; }
+          #pose-panel .pose-sub { display: none; }
+          #pose-status { font-size: 10px !important; min-height: 22px !important; margin: 5px 0 6px !important; }
+          #pose-panel button.pose-mode-btn { padding: 5px 4px !important; font-size: 11px !important; }
+          #pose-enable, #pose-recalibrate { padding: 7px 6px !important; font-size: 11px !important; }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
     const overlay = document.createElement("div");
     overlay.id = "pose-overlay";
     overlay.innerHTML = `
-      <div style="position:fixed;right:16px;bottom:16px;z-index:9999;
-        font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
-        background:rgba(12,16,28,0.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-        border:1px solid rgba(255,255,255,0.14);
-        color:#f8fafc;padding:14px;border-radius:16px;width:272px;
-        box-shadow:0 16px 40px rgba(0,0,0,0.5);">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;">
-          <div style="font-weight:700;font-size:14px;letter-spacing:0.2px;">Pose Control</div>
-          <span style="font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(0,200,83,0.18);color:#69f0ae;font-weight:600;">MediaPipe</span>
+      <button id="pose-toggle-btn" type="button" aria-label="Toggle Pose Control">
+        <span id="pose-toggle-dot"></span>
+        <span>Pose Cam</span>
+      </button>
+      <div id="pose-panel" class="collapsed">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="font-weight:700;font-size:13px;">Pose Control</span>
+            <span style="font-size:9px;padding:2px 6px;border-radius:999px;background:rgba(0,200,83,0.18);color:#69f0ae;font-weight:600;">MP</span>
+          </div>
+          <button id="pose-close-btn" type="button" aria-label="Minimize Pose Control"
+            style="width:24px;height:24px;border:0;border-radius:8px;background:rgba(255,255,255,0.1);color:#f8fafc;font-size:13px;font-weight:700;cursor:pointer;line-height:1;">−</button>
         </div>
-        <div style="font-size:11px;color:#94a3b8;margin-bottom:10px;">Stay inside the green box for neutral</div>
+        <div class="pose-sub" style="font-size:11px;color:#94a3b8;margin-bottom:8px;">Stay inside the green box for neutral</div>
 
-        <div style="display:flex;gap:6px;margin-bottom:10px;">
-          <button type="button" data-mode="body" class="pose-mode-btn" style="flex:1;padding:8px 6px;border:1px solid #00c853;
-            border-radius:10px;background:#00c853;color:#052e16;font-weight:700;font-size:12px;cursor:pointer;transition:all .15s;">
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <button type="button" data-mode="body" class="pose-mode-btn" style="flex:1;padding:7px 6px;border:1px solid #00c853;
+            border-radius:9px;background:#00c853;color:#052e16;font-weight:700;font-size:12px;cursor:pointer;transition:all .15s;">
             Body
           </button>
-          <button type="button" data-mode="face" class="pose-mode-btn" style="flex:1;padding:8px 6px;border:1px solid rgba(255,255,255,0.16);
-            border-radius:10px;background:rgba(255,255,255,0.06);color:#e2e8f0;font-weight:600;font-size:12px;cursor:pointer;transition:all .15s;">
+          <button type="button" data-mode="face" class="pose-mode-btn" style="flex:1;padding:7px 6px;border:1px solid rgba(255,255,255,0.16);
+            border-radius:9px;background:rgba(255,255,255,0.06);color:#e2e8f0;font-weight:600;font-size:12px;cursor:pointer;transition:all .15s;">
             Face Tilt
           </button>
         </div>
 
-        <div style="font-size:11px;color:#cbd5e1;margin-bottom:8px;">
+        <div class="pose-sub" style="font-size:11px;color:#cbd5e1;margin-bottom:6px;">
           Active: <span id="pose-mode-label" style="font-weight:700;color:#4ade80;">Body movement</span>
         </div>
 
-        <canvas id="pose-canvas" width="240" height="180"
-          style="width:244px;height:180px;background:#0b1120;border:1px solid rgba(255,255,255,0.1);border-radius:10px;transform:scaleX(-1);display:block;"></canvas>
-        <div id="pose-status" style="font-size:12px;color:#cbd5e1;margin:8px 0 10px;min-height:32px;line-height:1.35;">
+        <canvas id="pose-canvas" width="240" height="180"></canvas>
+        <div id="pose-status" style="font-size:11px;color:#cbd5e1;margin:7px 0 8px;min-height:28px;line-height:1.3;">
           Choose a mode, then enable camera.
         </div>
         <div style="display:flex;gap:6px;">
-          <button id="pose-enable" style="flex:1;padding:10px;border:0;border-radius:10px;
+          <button id="pose-enable" style="flex:1;padding:9px;border:0;border-radius:9px;
             background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;font-weight:700;font-size:12px;cursor:pointer;box-shadow:0 6px 16px rgba(37,99,235,0.35);">Enable Camera</button>
-          <button id="pose-recalibrate" disabled style="padding:10px 10px;border:1px solid rgba(255,255,255,0.18);border-radius:10px;
-            background:rgba(255,255,255,0.08);color:#e2e8f0;font-weight:600;font-size:12px;cursor:pointer;opacity:0.45;">Recalibrate</button>
+          <button id="pose-recalibrate" disabled style="padding:9px 8px;border:1px solid rgba(255,255,255,0.18);border-radius:9px;
+            background:rgba(255,255,255,0.08);color:#e2e8f0;font-weight:600;font-size:11px;cursor:pointer;opacity:0.45;">Reset</button>
         </div>
       </div>`;
     document.body.appendChild(overlay);
+
+    const toggleBtn = document.getElementById("pose-toggle-btn");
+    const panel = document.getElementById("pose-panel");
+    const closeBtn = document.getElementById("pose-close-btn");
+    const dot = document.getElementById("pose-toggle-dot");
+
+    function setExpanded(open) {
+      if (open) {
+        panel.classList.remove("collapsed");
+        toggleBtn.style.display = "none";
+      } else {
+        panel.classList.add("collapsed");
+        toggleBtn.style.display = "flex";
+      }
+    }
+
+    toggleBtn.addEventListener("click", () => setExpanded(true));
+    closeBtn.addEventListener("click", () => setExpanded(false));
+    // Start collapsed so the full game is 100% visible on both phones and PCs
+    setExpanded(false);
+
     canvas = document.getElementById("pose-canvas");
     ctx = canvas.getContext("2d");
     statusEl = document.getElementById("pose-status");
@@ -560,15 +634,84 @@
     refreshModeButtons();
 
     document.getElementById("pose-enable").onclick = () => {
-      startPoseControl().catch((err) => {
-        console.error(err);
-        setStatus("Failed: " + (err && err.message ? err.message : err));
-      });
+      startPoseControl()
+        .then(() => {
+          if (dot) dot.classList.add("on");
+          if (isMobile()) {
+            // Keep preview open briefly during calibration, then auto-minimize so game stays visible
+            setTimeout(() => {
+              if (!calibrating) setExpanded(false);
+            }, 3500);
+          }
+        })
+        .catch((err) => {
+          console.error(err);
+          setStatus("Failed: " + (err && err.message ? err.message : err));
+        });
     };
 
     document.getElementById("pose-recalibrate").onclick = () => {
       if (running) startCalibration();
     };
+
+    // Lightweight touch swipe controls for phones/tablets (works with camera on or off)
+    let touchStartX = null;
+    let touchStartY = null;
+    let touchHandled = false;
+    const MIN_SWIPE_PX = 28;
+
+    function fireTouch(action) {
+      const prevH = lastHorizAt;
+      const prevV = lastVertAt;
+      // Allow crisp immediate swipes without waiting on camera cooldown
+      lastHorizAt = 0;
+      lastVertAt = 0;
+      pressUnity(action);
+      lastHorizAt = Math.max(lastHorizAt, prevH);
+      lastVertAt = Math.max(lastVertAt, prevV);
+    }
+
+    document.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.target && e.target.closest && e.target.closest("#pose-overlay")) return;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        touchStartX = t.clientX;
+        touchStartY = t.clientY;
+        touchHandled = false;
+      },
+      { passive: true }
+    );
+
+    document.addEventListener(
+      "touchmove",
+      (e) => {
+        if (touchStartX == null || touchHandled) return;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        const dx = t.clientX - touchStartX;
+        const dy = t.clientY - touchStartY;
+        if (Math.hypot(dx, dy) < MIN_SWIPE_PX) return;
+        touchHandled = true;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          fireTouch(dx > 0 ? "right" : "left");
+        } else {
+          fireTouch(dy > 0 ? "down" : "up");
+        }
+      },
+      { passive: true }
+    );
+
+    document.addEventListener(
+      "touchend",
+      () => {
+        touchStartX = null;
+        touchStartY = null;
+        touchHandled = false;
+      },
+      { passive: true }
+    );
   }
 
   if (document.readyState === "loading") {
