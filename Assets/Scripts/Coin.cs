@@ -48,6 +48,7 @@ public class Coin : MonoBehaviour
                     collected = true;
                     gameManager.AddCoin(value);
                     SoundManager.PlayCoin();
+                    VisualFX.SpawnCoinBurst(transform.position);
                     StartCoroutine(CollectPop());
                 }
                 return;
@@ -66,6 +67,7 @@ public class Coin : MonoBehaviour
         collected = true;
         gameManager.AddCoin(value);
         SoundManager.PlayCoin();
+        VisualFX.SpawnCoinBurst(transform.position);
         StartCoroutine(CollectPop());
     }
 

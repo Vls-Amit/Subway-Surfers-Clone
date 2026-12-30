@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8ba16ed3f61b3ff43b7e40989ad012a5, type: 3}
+  m_Name: SkinCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::SkinCatalog
+  names:
+  - frank
+  - fresh
+  - frizzy
+  - king
+  - lucy
+  - ninja
+  - slick
+  - spike
+  - tricky
+  - yutani
+  materials:
+  - {fileID: 2100000, guid: 7f7d845038d940a48a1adac1ff798404, type: 2}
+  - {fileID: 2100000, guid: 0dd72c8e4b4c28e4bb5fe3b995ef8ae3, type: 2}
+  - {fileID: 2100000, guid: 1d51488677b9e564292d17c54ff94cdf, type: 2}
+  - {fileID: 2100000, guid: 713285dd9cbdbb04fb828e8d995f4ba1, type: 2}
+  - {fileID: 2100000, guid: 30bb391661e7d4144a03fc1cabfa9d62, type: 2}
+  - {fileID: 2100000, guid: 28349a1e295fc394b80cd244137c82e4, type: 2}
+  - {fileID: 2100000, guid: 4fa13d82cbdb6834488eb71671f94fd1, type: 2}
+  - {fileID: 2100000, guid: dfc3e678c6bfad14b81b37fad69d4201, type: 2}
+  - {fileID: 2100000, guid: f1c8ef9634e094941b8eac21c03fc6fd, type: 2}
+  - {fileID: 2100000, guid: bc529474b2d70364f9df7af91dffb0b5, type: 2}

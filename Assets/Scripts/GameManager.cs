@@ -70,6 +70,12 @@ public class GameManager : MonoBehaviour
         if (GetComponent<SoundManager>() == null)
             gameObject.AddComponent<SoundManager>();
 
+        if (GetComponent<VisualFX>() == null)
+            gameObject.AddComponent<VisualFX>();
+
+        if (GetComponent<SkinSelector>() == null)
+            gameObject.AddComponent<SkinSelector>();
+
         _ = StartCoroutine(CountDownCourutine());
     }
 

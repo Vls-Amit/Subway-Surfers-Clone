@@ -174,8 +174,10 @@ public class PlayerController : MonoBehaviour
         float desiredLean = Mathf.Clamp(lateralError * -12f, -14f, 14f);
         currentLean = Mathf.Lerp(currentLean, desiredLean, 1f - Mathf.Exp(-14f * dt));
         float yaw = Mathf.Clamp(lateralError * 7f, -10f, 10f);
+        // Subtle forward heroic sprint pitch as speed ramps up
+        float sprintPitch = Mathf.Lerp(0f, 6.5f, Mathf.InverseLerp(1f, 2.5f, SpeedMultiplier));
 
-        visualTransform.localRotation = visualBaseRotation * Quaternion.Euler(0f, yaw, currentLean);
+        visualTransform.localRotation = visualBaseRotation * Quaternion.Euler(sprintPitch, yaw, currentLean);
         targetVisualScale = Vector3.Lerp(targetVisualScale, visualBaseScale, 1f - Mathf.Exp(-12f * dt));
         visualTransform.localScale = Vector3.Lerp(visualTransform.localScale, targetVisualScale, 1f - Mathf.Exp(-18f * dt));
     }
@@ -334,7 +336,10 @@ public class PlayerController : MonoBehaviour
         if (selfCharacterController.isGrounded)
         {
             if (!wasGroundedLastFrame)
-                PulseScale(1.14f, 0.84f, 1.14f);
+            {
+                PulseScale(1.16f, 0.82f, 1.16f);
+                VisualFX.SpawnLandingPuff(selfTransform.position, true);
+            }
             wasGroundedLastFrame = true;
             isJumping = false;
             coyoteTimer = CoyoteTimeDuration;
@@ -344,7 +349,7 @@ public class PlayerController : MonoBehaviour
                 yPosition = -2f;
 
             if (selfAnimator.GetCurrentAnimatorStateInfo((int) LayerAnimator.Base).IsName("Fall"))
-                SetPlayerAnimator(IdLanding, false);
+                SetPlayerAnimator(IdLanding, true, 0.08f);
         }
         else
         {
@@ -419,7 +424,9 @@ public class PlayerController : MonoBehaviour
                     bodyCapsuleCollider.height = rollCapsuleHeight;
                     bodyCapsuleCollider.center = rollCapsuleCenter;
                 }
-                SetPlayerAnimator(IdRoll, true);
+                SetPlayerAnimator(IdRoll, true, 0.08f);
+                PulseScale(1.18f, 0.72f, 1.12f);
+                VisualFX.SpawnLandingPuff(selfTransform.position, false);
                 SoundManager.PlayRoll();
             }
         }
@@ -439,7 +446,8 @@ public class PlayerController : MonoBehaviour
                 bodyCapsuleCollider.height = rollCapsuleHeight;
                 bodyCapsuleCollider.center = rollCapsuleCenter;
             }
-            SetPlayerAnimator(IdRoll, true);
+            SetPlayerAnimator(IdRoll, true, 0.08f);
+            PulseScale(1.18f, 0.72f, 1.12f);
             SoundManager.PlayRoll();
         }
     }

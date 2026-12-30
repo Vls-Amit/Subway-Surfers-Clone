@@ -286,6 +286,7 @@ public class GhostSpawner : MonoBehaviour
             }
         }
         ignoredColliders.Clear();
+        SkinSelector.ReapplyIfNotGhost(false);
     }
 
     private void OnDestroy()
@@ -324,6 +325,7 @@ public class GhostPickup : MonoBehaviour
         if (gameManager != null)
             gameManager.ActivateGhost(duration);
         SoundManager.PlayPowerup();
+        VisualFX.SpawnPowerupWave(other.transform.position + Vector3.up * 0.4f, new Color(0.72f, 0.40f, 1f));
         CameraFollow.Shake(0.14f, 0.14f);
         StartCoroutine(CollectPop());
     }

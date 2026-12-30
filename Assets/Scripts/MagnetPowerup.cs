@@ -208,6 +208,7 @@ public class MagnetPickup : MonoBehaviour
         if (gameManager != null)
             gameManager.ActivateMagnet(duration);
         SoundManager.PlayPowerup();
+        VisualFX.SpawnPowerupWave(other.transform.position + Vector3.up * 0.4f, new Color(0.15f, 0.92f, 1f));
         CameraFollow.Shake(0.12f, 0.12f);
         StartCoroutine(CollectPop());
     }

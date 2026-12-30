@@ -7,6 +7,8 @@ public static class WebGLBuilder
     [MenuItem("Build/WebGL")]
     public static void Build()
     {
+        BuildSkinCatalog();
+
         var outputPath = Path.Combine(Directory.GetCurrentDirectory(), "Builds", "WebGL");
         Directory.CreateDirectory(outputPath);
 
@@ -40,6 +42,40 @@ public static class WebGLBuilder
 
         if (Application.isBatchMode)
             EditorApplication.Exit(success ? 0 : 1);
+    }
+
+    private static void BuildSkinCatalog()
+    {
+        string[] matPaths = Directory.GetFiles(Path.Combine("Assets", "Materials", "Character"), "avatar_*.mat");
+        System.Array.Sort(matPaths);
+        if (matPaths.Length == 0) return;
+
+        Directory.CreateDirectory(Path.Combine("Assets", "Resources"));
+        string assetPath = "Assets/Resources/SkinCatalog.asset";
+        var catalog = AssetDatabase.LoadAssetAtPath<SkinCatalog>(assetPath);
+        if (catalog == null)
+        {
+            catalog = ScriptableObject.CreateInstance<SkinCatalog>();
+            AssetDatabase.CreateAsset(catalog, assetPath);
+        }
+
+        var names = new System.Collections.Generic.List<string>();
+        var mats = new System.Collections.Generic.List<Material>();
+        foreach (var raw in matPaths)
+        {
+            string path = raw.Replace('\\', '/');
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null) continue;
+            string shortName = Path.GetFileNameWithoutExtension(path).Replace("avatar_", "");
+            names.Add(shortName);
+            mats.Add(mat);
+        }
+
+        catalog.names = names.ToArray();
+        catalog.materials = mats.ToArray();
+        EditorUtility.SetDirty(catalog);
+        AssetDatabase.SaveAssets();
+        Debug.Log($"SkinCatalog built with {mats.Count} skins.");
     }
 
     private static void InjectPoseControl(string outputPath)
