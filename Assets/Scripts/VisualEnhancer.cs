@@ -25,6 +25,9 @@ public class VisualEnhancer : MonoBehaviour
     private GameObject horizonSun;
     private Material sunCoreMat;
     private Material sunHaloMat;
+    private Material proceduralSkyMat;
+    private GameObject contactShadow;
+    private Material contactShadowMat;
 
     private ParticleSystem ambientParticles;
     private ParticleSystem speedLines;
@@ -72,7 +75,9 @@ public class VisualEnhancer : MonoBehaviour
         mainCam = Camera.main;
 
         SetupLighting();
+        SetupProceduralSkybox();
         CreateHorizonSun();
+        CreateContactShadow();
         AttachAmbientParticles();
         AttachSpeedLines();
         AttachFootDust();
@@ -89,8 +94,10 @@ public class VisualEnhancer : MonoBehaviour
 
         if (playerTransform == null) return;
 
+        UpdateContactShadow();
+
         // Track horizon sun far ahead down the lane
-        if (horizonSun != null)
+        if (horizonSun != null && proceduralSkyMat == null)
         {
             float sunHeight = 17f + Mathf.Sin(phase * Mathf.PI * 2f) * 3.5f;
             horizonSun.transform.position = new Vector3(
@@ -192,10 +199,92 @@ public class VisualEnhancer : MonoBehaviour
             h.a = 0.28f;
             sunHaloMat.color = h;
         }
+
+        if (proceduralSkyMat != null)
+        {
+            proceduralSkyMat.SetColor("_SkyTint", Color.Lerp(skyAmbientPalette[i0], skyAmbientPalette[i1], t));
+            proceduralSkyMat.SetColor("_GroundColor", Color.Lerp(fog, new Color(0.18f, 0.2f, 0.26f), 0.55f));
+            float atm = Mathf.Lerp(0.9f, 2.2f, phase < 0.5f ? phase * 2f : (1f - phase) * 2f);
+            proceduralSkyMat.SetFloat("_AtmosphereThickness", atm);
+            proceduralSkyMat.SetFloat("_Exposure", Mathf.Lerp(1.22f, 0.88f, Mathf.Clamp01((phase - 0.5f) * 2f)));
+        }
+    }
+
+    private void SetupProceduralSkybox()
+    {
+        Shader skyShader = Shader.Find("Skybox/Procedural");
+        if (skyShader == null) return;
+
+        proceduralSkyMat = new Material(skyShader);
+        proceduralSkyMat.SetFloat("_SunSize", 0.045f);
+        proceduralSkyMat.SetFloat("_SunSizeConvergence", 6f);
+        proceduralSkyMat.SetFloat("_AtmosphereThickness", 1.15f);
+        proceduralSkyMat.SetFloat("_Exposure", 1.18f);
+        RenderSettings.skybox = proceduralSkyMat;
+        if (mainCam != null)
+            mainCam.clearFlags = CameraClearFlags.Skybox;
+    }
+
+    private void CreateContactShadow()
+    {
+        Shader s = Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Color");
+        if (s == null) return;
+
+        // Soft radial gradient texture so the shadow fades smoothly at the edges
+        const int size = 64;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        float half = (size - 1) * 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(half, half)) / half;
+                float a = Mathf.Clamp01(1f - d * d) * 0.52f;
+                tex.SetPixel(x, y, new Color(0f, 0f, 0f, a));
+            }
+        }
+        tex.Apply();
+
+        contactShadow = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        contactShadow.name = "ContactShadow";
+        DestroyImmediate(contactShadow.GetComponent<Collider>());
+        contactShadow.transform.SetParent(transform, false);
+        contactShadow.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        contactShadowMat = new Material(s) { mainTexture = tex, color = Color.white };
+        contactShadow.GetComponent<MeshRenderer>().sharedMaterial = contactShadowMat;
+    }
+
+    private void UpdateContactShadow()
+    {
+        if (contactShadow == null || playerTransform == null) return;
+        RaycastHit[] hits = Physics.RaycastAll(playerTransform.position + Vector3.up * 0.5f, Vector3.down, 12f);
+        float bestY = float.NegativeInfinity;
+        foreach (var h in hits)
+        {
+            if (h.transform.IsChildOf(playerTransform) || h.collider.isTrigger || h.collider.CompareTag("Coin"))
+                continue;
+            if (h.point.y > playerTransform.position.y + 0.12f)
+                continue;
+            if (h.point.y > bestY) bestY = h.point.y;
+        }
+        if (bestY <= float.NegativeInfinity) bestY = 0f;
+
+        float height = Mathf.Max(0f, playerTransform.position.y - bestY);
+        contactShadow.transform.position = new Vector3(playerTransform.position.x, bestY + 0.04f, playerTransform.position.z);
+        float scale = Mathf.Lerp(1.15f, 0.52f, Mathf.Clamp01(height / 3f));
+        contactShadow.transform.localScale = new Vector3(scale, scale * 1.15f, 1f);
+        if (contactShadowMat != null)
+        {
+            Color c = contactShadowMat.color;
+            c.a = Mathf.Lerp(1f, 0.28f, Mathf.Clamp01(height / 3f));
+            contactShadowMat.color = c;
+        }
     }
 
     private void CreateHorizonSun()
     {
+        if (proceduralSkyMat != null) return;
         Shader unlit = Shader.Find("Unlit/Color") ?? Shader.Find("Sprites/Default");
         Shader transp = Shader.Find("Sprites/Default") ?? unlit;
 

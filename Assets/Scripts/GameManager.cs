@@ -76,6 +76,9 @@ public class GameManager : MonoBehaviour
         if (GetComponent<SkinSelector>() == null)
             gameObject.AddComponent<SkinSelector>();
 
+        if (GetComponent<CinematicPostProcess>() == null)
+            gameObject.AddComponent<CinematicPostProcess>();
+
         _ = StartCoroutine(CountDownCourutine());
     }
 

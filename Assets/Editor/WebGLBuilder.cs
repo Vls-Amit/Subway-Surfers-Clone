@@ -1,6 +1,7 @@
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering.PostProcessing;
 
 public static class WebGLBuilder
 {
@@ -8,6 +9,7 @@ public static class WebGLBuilder
     public static void Build()
     {
         BuildSkinCatalog();
+        BuildPostProcessAssets();
 
         var outputPath = Path.Combine(Directory.GetCurrentDirectory(), "Builds", "WebGL");
         Directory.CreateDirectory(outputPath);
@@ -76,6 +78,67 @@ public static class WebGLBuilder
         EditorUtility.SetDirty(catalog);
         AssetDatabase.SaveAssets();
         Debug.Log($"SkinCatalog built with {mats.Count} skins.");
+    }
+
+    private static void BuildPostProcessAssets()
+    {
+        Directory.CreateDirectory(Path.Combine("Assets", "Resources"));
+
+        // Create/update cinematic WebGL-friendly PostProcessProfile (ACES + Bloom + Vignette)
+        string profilePath = "Assets/Resources/CinematicProfile.asset";
+        var profile = AssetDatabase.LoadAssetAtPath<PostProcessProfile>(profilePath);
+        if (profile == null)
+        {
+            profile = ScriptableObject.CreateInstance<PostProcessProfile>();
+            AssetDatabase.CreateAsset(profile, profilePath);
+        }
+
+        // Bloom (fast mode so WebGL & phones stay silky smooth)
+        if (!profile.TryGetSettings<Bloom>(out var bloom))
+            bloom = profile.AddSettings<Bloom>();
+        bloom.enabled.Override(true);
+        bloom.intensity.Override(1.15f);
+        bloom.threshold.Override(0.95f);
+        bloom.softKnee.Override(0.55f);
+        bloom.fastMode.Override(true);
+
+        // ACES Filmic Tonemapping + richer contrast & saturation
+        if (!profile.TryGetSettings<ColorGrading>(out var cg))
+            cg = profile.AddSettings<ColorGrading>();
+        cg.enabled.Override(true);
+        cg.tonemapper.Override(Tonemapper.ACES);
+        cg.postExposure.Override(0.18f);
+        cg.contrast.Override(16f);
+        cg.saturation.Override(14f);
+
+        // Subtle cinematic vignette
+        if (!profile.TryGetSettings<Vignette>(out var vig))
+            vig = profile.AddSettings<Vignette>();
+        vig.enabled.Override(true);
+        vig.intensity.Override(0.22f);
+        vig.smoothness.Override(0.45f);
+        vig.rounded.Override(false);
+
+        EditorUtility.SetDirty(profile);
+
+        // Find PostProcessResources inside the installed package
+        var resGuids = AssetDatabase.FindAssets("t:PostProcessResources");
+        PostProcessResources res = null;
+        if (resGuids.Length > 0)
+            res = AssetDatabase.LoadAssetAtPath<PostProcessResources>(AssetDatabase.GUIDToAssetPath(resGuids[0]));
+
+        string refsPath = "Assets/Resources/PostProcessRefs.asset";
+        var refs = AssetDatabase.LoadAssetAtPath<PostProcessRefs>(refsPath);
+        if (refs == null)
+        {
+            refs = ScriptableObject.CreateInstance<PostProcessRefs>();
+            AssetDatabase.CreateAsset(refs, refsPath);
+        }
+        refs.resources = res;
+        refs.profile = profile;
+        EditorUtility.SetDirty(refs);
+        AssetDatabase.SaveAssets();
+        Debug.Log($"PostProcessRefs built (resources={(res != null ? "OK" : "MISSING")}).");
     }
 
     private static void InjectPoseControl(string outputPath)
