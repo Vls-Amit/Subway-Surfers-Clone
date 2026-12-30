@@ -14,3 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PostProcessRefs
   resources: {fileID: 11400000, guid: d82512f9c8e5d4a4d938b575d47f88d4, type: 2}
   profile: {fileID: 11400000, guid: 2f18997ee3471c24b8e406685c362fa8, type: 2}
+  clearCoatShader: {fileID: 4800000, guid: 80f6645eb7a9da54aa390b9809dbb8b8, type: 3}
+  wetReflectionShader: {fileID: 4800000, guid: 7dca703d0646c50408457d6a48cc38b9, type: 3}
+  godRayShader: {fileID: 4800000, guid: 63194b83f6c789741a3e83f0b8f0a3c9, type: 3}

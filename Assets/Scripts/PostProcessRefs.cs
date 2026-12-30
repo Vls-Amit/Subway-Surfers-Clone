@@ -9,4 +9,7 @@ public class PostProcessRefs : ScriptableObject
 {
     public PostProcessResources resources;
     public PostProcessProfile profile;
+    public Shader clearCoatShader;
+    public Shader wetReflectionShader;
+    public Shader godRayShader;
 }

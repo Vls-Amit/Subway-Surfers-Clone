@@ -79,6 +79,12 @@ public class GameManager : MonoBehaviour
         if (GetComponent<CinematicPostProcess>() == null)
             gameObject.AddComponent<CinematicPostProcess>();
 
+        if (GetComponent<PlanarReflection>() == null)
+            gameObject.AddComponent<PlanarReflection>();
+
+        if (GetComponent<CyberWorldFX>() == null)
+            gameObject.AddComponent<CyberWorldFX>();
+
         _ = StartCoroutine(CountDownCourutine());
     }
 

@@ -93,23 +93,30 @@ public static class WebGLBuilder
             AssetDatabase.CreateAsset(profile, profilePath);
         }
 
-        // Bloom (fast mode so WebGL & phones stay silky smooth)
+        // Neon Bloom (fast mode so WebGL & phones stay silky smooth)
         if (!profile.TryGetSettings<Bloom>(out var bloom))
             bloom = profile.AddSettings<Bloom>();
         bloom.enabled.Override(true);
-        bloom.intensity.Override(1.15f);
-        bloom.threshold.Override(0.95f);
-        bloom.softKnee.Override(0.55f);
+        bloom.intensity.Override(2.05f);
+        bloom.threshold.Override(0.72f);
+        bloom.softKnee.Override(0.65f);
         bloom.fastMode.Override(true);
+
+        // Motion Blur (WebGL-friendly shutter angle & sample count)
+        if (!profile.TryGetSettings<MotionBlur>(out var mb))
+            mb = profile.AddSettings<MotionBlur>();
+        mb.enabled.Override(true);
+        mb.shutterAngle.Override(210f);
+        mb.sampleCount.Override(6);
 
         // ACES Filmic Tonemapping + richer contrast & saturation
         if (!profile.TryGetSettings<ColorGrading>(out var cg))
             cg = profile.AddSettings<ColorGrading>();
         cg.enabled.Override(true);
         cg.tonemapper.Override(Tonemapper.ACES);
-        cg.postExposure.Override(0.18f);
-        cg.contrast.Override(16f);
-        cg.saturation.Override(14f);
+        cg.postExposure.Override(0.22f);
+        cg.contrast.Override(18f);
+        cg.saturation.Override(18f);
 
         // Subtle cinematic vignette
         if (!profile.TryGetSettings<Vignette>(out var vig))
@@ -136,9 +143,12 @@ public static class WebGLBuilder
         }
         refs.resources = res;
         refs.profile = profile;
+        refs.clearCoatShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/HardSurfaceClearCoat.shader");
+        refs.wetReflectionShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/WetTrackReflection.shader");
+        refs.godRayShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/GodRay.shader");
         EditorUtility.SetDirty(refs);
         AssetDatabase.SaveAssets();
-        Debug.Log($"PostProcessRefs built (resources={(res != null ? "OK" : "MISSING")}).");
+        Debug.Log($"PostProcessRefs built (resources={(res != null ? "OK" : "MISSING")}, shaders={refs.clearCoatShader != null}/{refs.wetReflectionShader != null}/{refs.godRayShader != null}).");
     }
 
     private static void InjectPoseControl(string outputPath)

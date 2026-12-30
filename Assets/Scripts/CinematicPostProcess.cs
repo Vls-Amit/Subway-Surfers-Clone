@@ -16,8 +16,9 @@ public class CinematicPostProcess : MonoBehaviour
         if (refs == null || refs.resources == null || refs.profile == null)
             return;
 
-        // Allow camera HDR so Bloom & ACES tonemapping pop cleanly on headlights, coins & FX
+        // Allow camera HDR + Motion Vectors so Neon Bloom, ACES & Motion Blur shine cleanly
         cam.allowHDR = true;
+        cam.depthTextureMode |= DepthTextureMode.Depth | DepthTextureMode.MotionVectors;
 
         var layer = cam.GetComponent<PostProcessLayer>();
         if (layer == null)
